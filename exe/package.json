@@ -1,0 +1,70 @@
+{
+  "name": "touping-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CarPlus-like multi-window phone mirroring on PC",
+  "main": "src/main/index.js",
+  "scripts": {
+    "start": "electron .",
+    "probe": "electron test/probe-webcodecs.js",
+    "test": "node test/run.js",
+    "build": "electron-builder --win --x64 --dir"
+  },
+  "devDependencies": {
+    "electron": "38.2.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.touping.workbench",
+    "productName": "投屏工作台",
+    "copyright": "",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json",
+      "!**/*.map"
+    ],
+    "asar": true,
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor",
+        "to": "vendor",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-便携版.${ext}",
+      "unpackDirName": "投屏工作台-${version}",
+      "requestExecutionLevel": "user"
+    },
+    "compression": "normal",
+    "removePackageScripts": true
+  }
+}

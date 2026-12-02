@@ -1,0 +1,26 @@
+node_modules/
+.tmp-check/
+server/.token
+*.log
+.DS_Store
+Thumbs.db
+
+# APK 构建产物
+apk/WorkbenchApp/build/
+apk/WorkbenchApp/.gradle/
+apk/WorkbenchApp/app/build/
+apk/WorkbenchApp/local.properties
+
+# 运行时状态（App 清单 + 图标缓存，可重扫生成）
+pc/cast/state/
+
+# 大体积第三方二进制与安装包，不入库
+.tools/
+carplus安装包/
+
+# 打包产物与交付包（每次打包都整份重写，入库会让 .git 每次涨 400MB；
+# 交付走 dist\split\ 分卷直接给用户，不靠仓库分发）
+dist/
+dist-deliver/
+
+dist-deliver-便携版/

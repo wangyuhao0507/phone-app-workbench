@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>解码画布</title>
+<style>
+  html, body { margin:0; padding:0; background:#0b0f14; overflow:hidden; height:100%; }
+  #stage { position:relative; width:100%; height:100%; display:flex; align-items:center; justify-content:center; }
+  #screen { max-width:100%; max-height:100%; background:#000; display:block; }
+  #hud { position:absolute; left:8px; top:8px; font:12px/1.5 system-ui,sans-serif; color:#8b98a5;
+         background:rgba(0,0,0,.55); padding:4px 8px; border-radius:6px; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="screen" width="720" height="1560"></canvas><div id="hud">等待画面…</div></div>
+<script>
+'use strict';
+// 渲染进程解码器（规格 D1：exe 自己当 scrcpy 客户端，WebCodecs 解 H.264）
+//
+// 数据来源：main 进程通过 preload 暴露的 window.wbCast 推 Binance 帧
+//   帧格式 = [1 字节 type][payload]，type 1=视频，2=SPS/PPS 配置包
+// 关键点（与 cast.html 一致的坑）：
+//   - config 包单独一包不能当帧解码，必须缓存起来
+//   - 每个 IDR 都要把 SPS/PPS 拼到前面（WebCodecs 无 description 时的要求）
+//   - 视频尺寸变化会重发会话元，main 会推 {type:'session'} 通知重配解码器
+
+const screen = document.getElementById('screen');
+const hud = document.getElementById('hud');
+const ctx = screen.getContext('2d', { alpha: false });
+
+let decoder = null;
+let configKeep = null;
+let waitingKey = true;
+let frames = 0;
+let bytes = 0;
+let t0 = performance.now();
+let lastErr = null;
+let configuredFor = '';
+
+function codecString(codec) {
+  // scrcpy 只发 h264（本项目设定）；profile baseline 的通用 4 字节串
+  if (codec === 'h264') return 'avc1.42E01E';
+  if (codec === 'h265') return 'hev1.1.6.L93.B0';
+  return 'avc1.42E01E';
+}
+
+function setHud() {
+  const dt = (performance.now() - t0) / 1000;
+  const fps = dt > 0 ? (frames / dt).toFixed(1) : '0';
+  const kbps = dt > 0 ? (bytes * 8 / dt / 1000).toFixed(0) : '0';
+  hud.textContent = (decoder && decoder.state) ? (frames + ' 帧 · ' + kbps + ' kbps · ' + fps + ' fps') : '等待画面…';
+  if (lastErr) hud.textContent += ' · ' + lastErr;
+}
+setInterval(setHud, 500);
+
+function scanNal(data) {
+  // Annex-B 起始码扫 SPS(7)/PPS(8)/IDR(5)
+  let i = 0;
+  let idr = false, param = false;
+  while (i + 4 < data.length) {
+    if (data[i] === 0 && data[i + 1] === 0 && (data[i + 2] === 1 || (data[i + 2] === 0 && data[i + 3] === 1))) {
+      const off = data[i + 2] === 1 ? i + 3 : i + 4;
+      const type = data[off] & 0x1f;
+      if (type === 5) idr = true;
+      if (type === 7 || type === 8) param = true;
+      i = off + 1;
+    } else i++;
+  }
+  return { idr, param };
+}
+
+async function configure(width, height, codec) {
+  if (decoder && configuredFor === codec + '/' + width + 'x' + height) return;
+  if (decoder && decoder.state !== 'closed') {
+    try { decoder.close(); } catch (_) { /* ignore */ }
+  }
+  configuredFor = codec + '/' + width + 'x' + height;
+  screen.width = width;
+  screen.height = height;
+  waitingKey = true;
+  configKeep = null;
+  const config = { codec: codecString(codec), optimizeForLatency: true };
+  try {
+    const support = await VideoDecoder.isConfigSupported(config);
+    if (!support.supported) { lastErr = '不支持 ' + config.codec; return; }
+  } catch (e) { lastErr = 'isConfigSupported: ' + e.message; return; }
+  decoder = new VideoDecoder({
+    output(frame) {
+      try {
+        if (screen.width !== frame.displayWidth || screen.height !== frame.displayHeight) {
+          screen.width = frame.displayWidth;
+          screen.height = frame.displayHeight;
+        }
+        ctx.drawImage(frame, 0, 0);
+        frames++;
+      } finally { frame.close(); }
+    },
+    error(e) { lastErr = 'decode: ' + (e && e.message); },
+  });
+  decoder.configure(config);
+  t0 = performance.now();
+  frames = 0;
+  bytes = 0;
+  lastErr = null;
+  waitingKey = true;
+}
+
+function feed(buf) {
+  const all = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  if (all.length < 2) return;
+  const type = all[0];
+  const payload = all.subarray(1);
+  bytes += all.length;
+  if (type === 2) { configKeep = payload.slice(); return; }       // SPS/PPS
+  if (!decoder || decoder.state !== 'configured') return;
+  const nal = scanNal(payload);
+  if (waitingKey && !(nal.idr || nal.param)) return;              // 等到关键帧
+  waitingKey = false;
+  let data = payload;
+  if (nal.idr && configKeep) {
+    data = new Uint8Array(configKeep.length + payload.length);
+    data.set(configKeep, 0);
+    data.set(payload, configKeep.length);
+  }
+  try {
+    decoder.decode(new EncodedVideoChunk({
+      type: nal.idr ? 'key' : 'delta',
+      timestamp: Math.round(performance.now() * 1000),
+      data,
+    }));
+  } catch (e) { lastErr = 'decode call: ' + e.message; }
+}
+
+// main → 渲染进程
+window.__wbOnFrame = (arr) => feed(arr);
+window.__wbOnSession = (s) => { configure(s.width, s.height, s.codec); };
+window.__wbStats = () => ({
+  frames, bytes, seconds: (performance.now() - t0) / 1000,
+  decoderState: decoder ? decoder.state : 'none',
+  waitingKey, lastErr, w: screen.width, h: screen.height,
+  isSecureContext: window.isSecureContext,
+});
+window.__wbGrab = () => screen.toDataURL('image/png');
+window.__wbPixels = () => {
+  const d = ctx.getImageData(0, 0, screen.width, screen.height).data;
+  let nonZero = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i] | d[i + 1] | d[i + 2]) nonZero++;
+  return { w: screen.width, h: screen.height, total: d.length / 4, nonZero };
+};
+
+// 由 preload 注入的桥接（contextIsolation 下页面拿不到 ipcRenderer）
+if (window.wbBridge) {
+  window.wbBridge.onFrame((arr) => feed(arr));
+  window.wbBridge.onSession((s) => configure(s.width, s.height, s.codec));
+  window.wbBridge.report({ ready: true, isSecureContext: window.isSecureContext });
+}
+setHud();
+</script>
+</body>
+</html>

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="dsh-design" content="desktop windows" />
+<title>方向 A · 专业科技 · 投屏工作台</title>
+<style>
+:root{
+  --bg:#F5F7FB; --surface:#FFFFFF; --surface-2:#FAFBFD;
+  --text:#0F172A; --muted:#55657D; --line:#E2E8F0; --line-2:#EDF1F7;
+  --primary:#2457F5; --primary-ink:#FFFFFF; --accent:#0F8F8E;
+  --danger:#DC2626; --ok:#0F8F8E;
+  --r-sm:6px; --r:8px; --r-lg:12px;
+  --sh:0 1px 3px rgba(15,23,42,.08);
+  --sh-md:0 4px 14px rgba(15,23,42,.10);
+  --font:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:var(--font); background:var(--bg); color:var(--text);
+  font-size:13px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  display:flex; flex-direction:column; height:100vh; overflow:hidden;
+  font-variant-numeric:tabular-nums;
+}
+svg{display:block}
+
+/* ── 顶栏 ── */
+.topbar{
+  height:48px; flex:0 0 48px; display:flex; align-items:center; gap:12px;
+  padding:0 12px 0 14px; background:var(--surface); border-bottom:1px solid var(--line);
+}
+.brand{display:flex; align-items:center; gap:8px; font-weight:600; font-size:13.5px; letter-spacing:-.01em}
+.brand .mark{
+  width:22px;height:22px;border-radius:var(--r-sm);background:var(--primary);
+  display:grid;place-items:center;color:#fff;flex:0 0 auto;
+}
+.tb-sep{width:1px;height:18px;background:var(--line);flex:0 0 auto}
+
+.status{
+  display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;
+  border:1px solid var(--line);border-radius:999px;background:var(--surface-2);
+  font-size:12px;color:var(--muted);cursor:pointer;
+}
+.status .dot{width:6px;height:6px;border-radius:50%;background:#94A3B8;flex:0 0 auto}
+.status.on .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(15,143,142,.14)}
+.status .name{color:var(--text);font-weight:500}
+.status .meta{color:var(--muted)}
+.status .sep{width:1px;height:11px;background:var(--line)}
+
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.tb-btn{
+  height:28px;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);
+  background:var(--surface);color:var(--muted);font:inherit;font-size:12px;
+  display:flex;align-items:center;gap:6px;cursor:pointer;transition:.15s;
+}
+.tb-btn:hover{color:var(--text);border-color:#CBD5E1;background:var(--surface-2)}
+.tb-btn.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-ink);font-weight:500}
+.tb-btn.primary:hover{background:#1E48D6}
+
+/* ── 主体 ── */
+.main{flex:1 1 auto;display:grid;grid-template-columns:264px 1fr;min-height:0}
+
+/* 应用栏 */
+.rail{
+  background:var(--surface);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;min-height:0;
+}
+.rail-head{padding:12px 12px 10px;display:flex;flex-direction:column;gap:10px}
+.rail-title{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:var(--muted);letter-spacing:.04em}
+.rail-title .count{color:#94A3B8}
+.search{
+  height:32px;border:1px solid var(--line);border-radius:var(--r);
+  background:var(--surface-2);display:flex;align-items:center;gap:8px;padding:0 10px;
+  color:#94A3B8;font-size:12.5px;
+}
+.search .ph{color:#94A3B8}
+.rail-list{flex:1 1 auto;overflow:hidden;padding:0 8px 10px;display:flex;flex-direction:column;gap:1px}
+.app-row{
+  display:flex;align-items:center;gap:10px;height:42px;padding:0 8px;
+  border-radius:var(--r-sm);cursor:pointer;transition:.15s;
+}
+.app-row:hover{background:var(--surface-2)}
+.app-row.active{background:#EEF3FF;box-shadow:inset 0 0 0 1px #D6E1FF}
+.app-ico{
+  width:26px;height:26px;border-radius:7px;flex:0 0 auto;display:grid;place-items:center;
+  color:#fff;font-size:11px;font-weight:600;letter-spacing:-.02em;
+}
+.app-name{font-size:12.8px;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-tag{font-size:10.5px;color:#94A3B8;flex:0 0 auto}
+.app-tag.live{color:var(--ok);font-weight:500}
+.rail-foot{padding:10px 12px;border-top:1px solid var(--line-2);display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11.5px}
+
+/* 舞台 */
+.stage{
+  position:relative;min-height:0;overflow:auto;padding:20px 22px 22px;
+  display:flex;flex-direction:column;gap:16px;
+}
+.welcome{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);
+  box-shadow:var(--sh);padding:22px 24px;display:grid;grid-template-columns:1fr 300px;gap:28px;
+}
+.eyebrow{
+  display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;
+  background:#EEF3FF;color:#2447C9;font-size:11px;font-weight:500;letter-spacing:.02em;
+}
+.eyebrow .d{width:5px;height:5px;border-radius:50%;background:currentColor}
+h1{font-size:26px;line-height:1.25;letter-spacing:-.02em;font-weight:600;margin:12px 0 6px}
+.sub{color:var(--muted);font-size:13.5px;line-height:1.7;max-width:31em}
+.steps{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.step{display:flex;gap:10px;align-items:flex-start}
+.step .n{
+  width:19px;height:19px;border-radius:50%;flex:0 0 auto;display:grid;place-items:center;
+  background:var(--surface-2);border:1px solid var(--line);color:var(--muted);
+  font-size:10.5px;font-weight:600;margin-top:1px;
+}
+.step.on .n{background:var(--primary);border-color:var(--primary);color:#fff}
+.step .t{font-size:12.5px;line-height:1.6}
+.step .t b{font-weight:600}
+.step .t span{color:var(--muted)}
+.acts{display:flex;gap:8px;margin-top:20px;align-items:center}
+.btn{
+  height:32px;padding:0 14px;border-radius:var(--r-sm);border:1px solid var(--line);
+  background:var(--surface);color:var(--text);font:inherit;font-size:12.5px;font-weight:500;
+  display:inline-flex;align-items:center;gap:7px;cursor:pointer;transition:.15s;
+}
+.btn:hover{background:var(--surface-2);border-color:#CBD5E1}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.primary:hover{background:#1E48D6}
+.btn.link{border-color:transparent;background:transparent;color:var(--primary);padding:0 4px}
+
+/* 右侧说明卡 */
+.aside{
+  border-left:1px solid var(--line-2);padding-left:24px;display:flex;flex-direction:column;gap:14px;
+}
+.aside h5{font-size:11.5px;color:var(--muted);letter-spacing:.05em;font-weight:500}
+.spec{display:flex;flex-direction:column;gap:9px}
+.spec-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:12.3px}
+.spec-row .k{color:var(--muted)}
+.spec-row .v{font-weight:600;font-variant-numeric:tabular-nums}
+.pill-ok{display:inline-flex;align-items:center;gap:5px;color:var(--ok);font-weight:500}
+.pill-ok .d{width:5px;height:5px;border-radius:50%;background:currentColor}
+.hint-box{
+  margin-top:auto;background:var(--surface-2);border:1px solid var(--line-2);border-radius:var(--r);
+  padding:10px 12px;font-size:11.8px;color:var(--muted);line-height:1.65;
+}
+
+/* 空态区 */
+.empty{
+  flex:1 1 auto;min-height:180px;border:1px dashed #D8E0EC;border-radius:var(--r-lg);
+  background:
+    linear-gradient(0deg, rgba(36,87,245,.02), rgba(36,87,245,.02));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  color:#94A3B8;text-align:center;padding:24px;
+}
+.empty .ic{opacity:.55}
+.empty .t1{font-size:13px;color:var(--muted);font-weight:500}
+.empty .t2{font-size:12px;color:#94A3B8;max-width:26em;line-height:1.7}
+
+/* 右下角状态 */
+.dock{
+  position:absolute;right:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;
+}
+.dock-btn{
+  width:34px;height:34px;border-radius:var(--r);border:1px solid var(--line);
+  background:var(--surface);color:var(--muted);display:grid;place-items:center;
+  cursor:pointer;box-shadow:var(--sh);transition:.15s;
+}
+.dock-btn:hover{color:var(--primary);border-color:#C7D6FF}
+</style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<header class="topbar">
+  <div class="brand">
+    <span class="mark">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+    </span>
+    投屏工作台
+  </div>
+  <span class="tb-sep"></span>
+  <div class="status on" title="点击管理连接">
+    <span class="dot"></span>
+    <span class="name">PPG-AN00</span>
+    <span class="sep"></span>
+    <span class="meta">无线 · 文件桥正常</span>
+    <span class="sep"></span>
+    <span class="meta">86%</span>
+  </div>
+  <div class="tb-right">
+    <button class="tb-btn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      熄屏
+    </button>
+    <button class="tb-btn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.4h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      文件
+    </button>
+    <button class="tb-btn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6h.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      设置
+    </button>
+  </div>
+</header>
+
+<div class="main">
+  <!-- 应用栏 -->
+  <aside class="rail">
+    <div class="rail-head">
+      <div class="rail-title">
+        <span>手机上的应用</span>
+        <span class="count">168</span>
+      </div>
+      <div class="search">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="ph">搜索应用</span>
+      </div>
+    </div>
+    <div class="rail-list">
+      <div class="app-row active">
+        <span class="app-ico" style="background:#1AAD19">信</span>
+        <span class="app-name">微信</span>
+        <span class="app-tag live">已开</span>
+      </div>
+      <div class="app-row">
+        <span class="app-ico" style="background:#0F88EB">知</span>
+        <span class="app-name">知乎</span>
+        <span class="app-tag live">已开</span>
+      </div>
+      <div class="app-row">
+        <span class="app-ico" style="background:#E4362C">W</span>
+        <span class="app-name">WPS Office</span>
+      </div>
+      <div class="app-row">
+        <span class="app-ico" style="background:#2B6DE5">钉</span>
+        <span class="app-name">钉钉</span>
+      </div>
+      <div class="app-row">
+        <span class="app-ico" style="background:#161823">抖</span>
+        <span class="app-name">抖音</span>
+      </div>
+      <div class="app-row">
+        <span class="app-ico" style="background:#FF2442">书</span>
+        <span class="app-name">小红书</span>
+      </div>
+      <div class="app-row">
+        <span class="app-ico" style="background:#1E88E5">高</span>
+        <span class="app-name">高德地图</span>
+      </div>
+      <div class="app-row">
+        <span class="app-ico" style="background:#1677FF">支</span>
+        <span class="app-name">支付宝</span>
+      </div>
+    </div>
+    <div class="rail-foot">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      刚刚刷新
+    </div>
+  </aside>
+
+  <!-- 舞台 -->
+  <main class="stage">
+    <section class="welcome">
+      <div>
+        <span class="eyebrow"><span class="d"></span>已连接 · 无线调试</span>
+        <h1>手机留在手里<br />App 开在电脑上</h1>
+        <p class="sub">每个 App 在电脑上是一个独立窗口，手机主屏照常刷视频、接电话。关掉窗口，手机那边也会被收起。</p>
+        <div class="steps">
+          <div class="step on">
+            <span class="n">1</span>
+            <span class="t"><b>连上手机</b> <span>— 已连 PPG-AN00，文件桥正常</span></span>
+          </div>
+          <div class="step">
+            <span class="n">2</span>
+            <span class="t"><b>从左边点一个 App</b> <span>— 微信、知乎、WPS 都可以</span></span>
+          </div>
+          <div class="step">
+            <span class="n">3</span>
+            <span class="t"><b>窗口里直接用</b> <span>— 键盘打字、鼠标点按，和手机上一样</span></span>
+          </div>
+        </div>
+        <div class="acts">
+          <button class="btn primary">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v7"/><path d="M8.5 6.5a6 6 0 1 0 7 0"/></svg>
+            打开微信
+          </button>
+          <button class="btn">配对指引</button>
+        </div>
+      </div>
+      <div class="aside">
+        <h5>当前连接</h5>
+        <div class="spec">
+          <div class="spec-row"><span class="k">设备</span><span class="v">PPG-AN00</span></div>
+          <div class="spec-row"><span class="k">方式</span><span class="v">无线 · 192.168.1.10</span></div>
+          <div class="spec-row"><span class="k">文件桥</span><span class="pill-ok"><span class="d"></span>正常</span></div>
+          <div class="spec-row"><span class="k">开着的窗口</span><span class="v">2 / 3</span></div>
+          <div class="spec-row"><span class="k">画质</span><span class="v">均衡 · 40 fps</span></div>
+        </div>
+        <div class="hint-box">
+          熄屏后 App 仍在电脑上跑，触摸照常。退出程序会自动把手机屏幕点亮。
+        </div>
+      </div>
+    </section>
+
+    <section class="empty">
+      <svg class="ic" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+      <div class="t1">这一块空着，等你开窗</div>
+      <div class="t2">在左边点任意一个 App，它的窗口会出现在这里，可以拖动、缩放、并排摆。</div>
+    </section>
+
+    <div class="dock">
+      <button class="dock-btn" title="一键隐藏">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.6-6.5 9.5-6.5S21.5 12 21.5 12s-3.6 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg>
+      </button>
+      <button class="dock-btn" title="刷新应用">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      </button>
+      <button class="dock-btn" title="断开">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6M15 3v6"/><path d="M6 9h12l-1 6a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg>
+      </button>
+    </div>
+  </main>
+</div>
+
+</body>
+</html>

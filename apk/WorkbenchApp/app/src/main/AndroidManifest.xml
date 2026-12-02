@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 文件桥：APK 以正常 App 身份读写 /sdcard/Workbench（Termux 的 run-as 身份够不着） -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <!-- 申请忽略电池优化（设置向导第 4 块） -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 文件桥用前台服务：真机实测普通后台服务退到后台几秒就被 MagicOS 冻结
+         （cgroup.freeze=1），端口能连但没人应答。前台服务是唯一压得住的办法。
+         FOREGROUND_SERVICE_DATA_SYNC 是 Android 14+ 的硬要求：光有
+         FOREGROUND_SERVICE 而没有对应类型的权限时，startForeground 会静默失败
+         （真机表现为 startForegroundCount=0、adj 直接掉到 700 并被冻结）。 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 文件桥常驻服务。
+             必须 exported=true：真机实测 adb shell（uid 2000）执行
+             `am startservice -n com.workbench.app/.BridgeService` 时，
+             exported=false 会报 `Requires permission not exported from uid 10435`，
+             电脑端的兜底拉起路径就废了。规格 §7 提到的
+             `am start-foreground-service` 同样受 exported 限制，换不过去。
+             导出后的风险可控：这个服务只是在本机回环起一个 HTTP 文件桥，
+             真正的数据权限在 App 自己的 MANAGE_EXTERNAL_STORAGE 上，
+             别的 App 拉它最多让我们的文件桥提前跑起来，拿不到任何额外能力。
+             foregroundServiceType：dataSync 最贴合「持续读写文件」，
+             也避免 Android 14+ 因未声明类型而拒绝 startForeground。 -->
+        <service
+            android:name=".BridgeService"
+            android:exported="true"
+            android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>

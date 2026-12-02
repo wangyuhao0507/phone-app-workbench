@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data: wbicon: wbwall:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<title>投屏工作台</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body data-theme="dark" data-wallpaper="gradient">
+
+<!-- 壁纸层（极简白基本不用，四档壁纸只做极淡的色调差异） -->
+<div id="wallpaper"></div>
+<div id="wallpaper-img" aria-hidden="true"></div>
+
+<div id="desktop">
+
+  <!-- ===== 顶栏 ===== -->
+  <header id="topbar">
+    <div id="brand">
+      <span class="brand-mark">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.8"/><path d="M8 20h8M12 16v4"/></svg>
+      </span>
+      投屏工作台
+    </div>
+
+    <span class="tb-sep"></span>
+
+    <div id="status-pill" title="管理连接">
+      <span class="dot"></span>
+      <span class="sp-model" id="sp-model">未连接</span>
+      <span class="sp-sep">·</span>
+      <span class="sp-meta" id="sp-meta">点这里连接手机</span>
+      <span class="sp-batt hidden" id="sp-batt" title="手机电量">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M21 10v4"/></svg>
+        <span id="sp-batt-val">--</span>
+      </span>
+    </div>
+
+    <!-- 剪贴板同步的小圆点（用户 m27676 第 1 条：底部 toast 太频繁太臃肿）。
+         手机每次复制都会亮一下、1.6 秒后自己淡出；点它才展开内容。
+         放在手机胶囊旁边而不是底部 —— 它是「后台发生了什么」的旁证，不是要人读的通知。 -->
+    <button id="clip-dot" class="clip-dot hidden" title="刚同步了手机剪贴板（点开看看）">
+      <span class="cd-ring"></span>
+      <span class="cd-text"></span>
+    </button>
+
+    <div class="topbar-grow"></div>
+
+    <div id="dock">
+      <button class="dock-btn" id="btn-screen-off" title="熄屏（手机屏幕关闭，投屏继续）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <span class="dk-label">熄屏</span>
+      </button>
+      <button class="dock-btn" id="btn-hide-all" title="一键隐藏所有窗口">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.6-6.5 9.5-6.5S21.5 12 21.5 12s-3.6 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/><path d="M4 20L20 4"/></svg>
+        <span class="dk-label">隐藏</span>
+      </button>
+      <button class="dock-btn" id="btn-files" title="手机文件">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.4h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span class="dk-label">文件</span>
+      </button>
+      <!-- 右列的「日历 + 待办」展开/收起（用户 m33894：收起后不给舞台留窄条，
+           也不浮在窗口上挡画面，入口放顶栏最省地方） -->
+      <button class="dock-btn" id="btn-todo" title="日历与待办（展开/收起右侧那一列）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M11.5 16.2l1.4 1.4 2.6-2.8"/></svg>
+        <span class="dk-label">待办</span>
+      </button>
+      <button class="dock-btn" id="btn-settings" title="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 9 4.6h.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span class="dk-label">设置</span>
+      </button>
+      <button class="dock-btn" id="btn-disconnect" title="断开连接">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6M15 3v6"/><path d="M6 9h12l-1 6a5 5 0 0 1-10 0z"/><path d="M12 16v5"/></svg>
+        <span class="dk-label">断开</span>
+      </button>
+      <!-- 用户 m35564：「断开后面加个重连的按钮 清理缓存 再重连手机」。
+           断开 = 主动撒手；重连 = 清掉 adb 服务与转发再连回来（治「显示连着但命令不返回」）。 -->
+      <button class="dock-btn" id="btn-reconnect" title="清理连接缓存并重新连接手机">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5V10h-5.5"/></svg>
+        <span class="dk-label">重连</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== 应用栏（只放常用，可钉） ===== -->
+  <aside id="appbar" class="wide">
+    <div id="appbar-tools">
+      <button class="icon-btn" id="btn-appbar-toggle" title="收起/展开应用栏">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-apps-refresh" title="重新扫描手机上的应用">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      </button>
+    </div>
+
+    <div id="appbar-head">
+      <div class="ah-title">
+        <span class="txt">常用</span>
+        <span id="appbar-count">0</span>
+      </div>
+    </div>
+
+    <div id="app-grid"></div>
+
+    <div id="appbar-foot">
+      <button class="btn btn-ghost btn-sm" id="btn-apps-all">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/></svg>
+        全部应用
+      </button>
+      <span id="appbar-foot-text">等手机连上</span>
+    </div>
+  </aside>
+
+  <!-- ===== 舞台 ===== -->
+  <main id="stage">
+    <!-- 投屏窗口区：所有投屏窗口都挂在这里（窗口几何全部按这块算） -->
+    <div id="win-area">
+      <div id="wa-hint">
+        <div class="we-t">这一块留给窗口</div>
+        <div class="we-s">在左边点任意一个 App，它的窗口会出现在这里，可以拖动、缩放、并排摆。</div>
+      </div>
+    </div>
+
+    <section id="welcome">
+      <div class="welcome-main">
+        <div id="wa-eyebrow">还没连接手机</div>
+        <h1 class="welcome-logo">手机留在手里，<br /><em>App 开在电脑上。</em></h1>
+        <p class="welcome-sub">每个 App 在电脑上是一个独立的窗口。手机主屏照常刷视频、接电话，互不打扰；关掉窗口，手机上对应的那份也会被收起。</p>
+
+        <div class="welcome-steps">
+          <div class="ws" id="ws-1">
+            <span class="ws-n">01</span>
+            <span class="ws-t">连上手机 — 用数据线插一次，或在手机上开无线调试配对</span>
+          </div>
+          <div class="ws" id="ws-2">
+            <span class="ws-n">02</span>
+            <span class="ws-t"><b>从左边点一个 App</b> — 常用的几个已经列在那里</span>
+          </div>
+          <div class="ws" id="ws-3">
+            <span class="ws-n">03</span>
+            <span class="ws-t"><b>在窗口里直接用</b> — 键盘打字、鼠标点按，和手机上一样</span>
+          </div>
+        </div>
+
+        <div class="welcome-actions">
+          <button class="btn btn-primary" id="btn-connect">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v7"/><path d="M8.5 6.5a6 6 0 1 0 7 0"/></svg>
+            连接手机
+          </button>
+          <button class="btn" id="btn-guide">配对指引</button>
+        </div>
+
+        <div id="wa-foot">
+          <span class="wa-row"><span class="wa-k">画质</span><span class="wa-v" id="wa-quality">均衡</span></span>
+          <span class="wa-row"><span class="wa-k">设备</span><span class="wa-v" id="wa-device">未连接</span></span>
+          <span class="wa-row"><span class="wa-k">通道</span><span class="wa-v" id="wa-via">—</span></span>
+          <span class="wa-row"><span class="wa-k">文件桥</span><span class="wa-v" id="wa-bridge">—</span></span>
+        </div>
+      </div>
+
+      <!-- 舞台下半部分：开窗后窗口就落在这块区域里，先说明一下免得看着像没加载完 -->
+      <div id="wa-empty">
+        <div class="we-t">这一块留给窗口</div>
+        <div class="we-s">在左边点任意一个 App，它的窗口会出现在这里。窗口按整页三等分自动排开，从左到右依次排，不用自己摆。</div>
+        <div class="we-s we-hint">画面是缩小放的（标题栏写着「显示 N%」），所以字比手机上小一圈。要放大、要关掉，用标题栏右边的「⋯」。待办展开时只放得下两个窗口，多出来的会收进右缘，收起待办会自动回来。</div>
+      </div>
+    </section>
+
+    <div id="hidden-dock" class="hidden" title="恢复被隐藏的窗口">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.6-6.5 9.5-6.5S21.5 12 21.5 12s-3.6 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.6"/></svg>
+      <span id="hidden-count">0</span>
+    </div>
+  </main>
+
+  <!-- ===== 右侧：日历 + 待办（用户 m33294） =====
+       「不在上方展示了 在最右侧展示」—— 原来这块压在投屏窗口区的上方，占掉
+       360~430px 的竖向空间，窗口只能挤在下面；现在改成右侧一整列，样式跟投屏
+       窗口一样是卡片（上：月历；下：待办清单，自己滚）。收起时缩成一条竖着的
+       窄条，点「›」能展开回来。 -->
+  <aside id="homeside" class="hidden">
+    <section id="home-panel" class="hidden">
+      <div class="hp-head">
+        <!-- 和投屏窗口的标题栏同一套排法：图标 + 名称 + 小字 + 右侧按钮（用户 m34202） -->
+        <span class="hp-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        </span>
+        <span class="hp-name">日历与待办</span>
+        <span id="hp-summary">今天 0 件事</span>
+        <div class="hp-tools">
+          <button class="icon-btn" id="hp-push" title="把任务清单发一份到手机（手机上只能看）">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>
+          </button>
+          <button class="icon-btn" id="hp-collapse" title="收起日历与待办，把整列让给投屏窗口">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="hp-body">
+        <div class="hp-sub" id="hp-sub"></div>
+        <div class="hp-cal">
+          <div id="hp-calendar"></div>
+        </div>
+        <div class="hp-todo">
+          <div class="td-add">
+            <input id="td-input" type="text" placeholder="加一条待办（可写「明天 交电费」）" spellcheck="false" />
+            <button class="btn btn-sm" id="td-add-btn">添加</button>
+          </div>
+          <div id="td-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 收起后的竖窄条：给一条能点回来的路，否则收起等于自残 -->
+    <div id="home-bar" class="hidden">
+      <button class="icon-btn" id="hb-expand" title="展开日历与待办">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <span class="hb-text">日历与待办</span>
+    </div>
+  </aside>
+
+  <!-- ===== 全部应用（独立页面） ===== -->
+  <section id="app-library">
+    <div class="al-head">
+      <h2>全部应用 <span id="al-count">0</span></h2>
+      <div class="al-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="al-search" type="text" placeholder="搜索应用名或包名" spellcheck="false" />
+      </div>
+      <button class="icon-btn" id="al-close" title="关闭">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="al-grid"></div>
+    <div class="al-foot">点应用直接开窗 · 点右侧的 ☆ 把它钉到左栏「常用」</div>
+  </section>
+
+</div>
+
+<!-- 遮罩 / 文件抽屉 / 设置 / 连接框 / toast -->
+<div class="overlay-mask" id="mask"></div>
+
+<section id="file-drawer">
+  <div class="panel-head">
+    <!-- 和投屏窗口标题栏同一套：图标 + 名称 + 右侧按钮（用户 m34202） -->
+    <span class="hp-ico">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    </span>
+    <h2>文件</h2>
+    <span class="grow"></span>
+    <button class="icon-btn" id="fd-close" title="关闭">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <!-- 上半栏：手机 -->
+  <div class="fd-pane" id="fd-pane-phone">
+    <div class="fd-pane-head">
+      <span class="fd-badge">手机</span>
+      <span class="fd-root" id="fd-root">/Workbench</span>
+      <span class="grow"></span>
+      <button class="icon-btn" id="fd-phone-dir" title="换一个手机目录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 13v4M10 15h4"/></svg>
+      </button>
+      <button class="icon-btn" id="fd-refresh" title="刷新">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      </button>
+    </div>
+    <div class="fd-path" id="fd-path"></div>
+    <div class="fd-list" id="fd-list"></div>
+    <!-- 上传用的隐藏 file input：「上传文件」按钮点它，change 里再真正发请求 -->
+    <input type="file" id="fd-input" multiple hidden />
+    <div class="fd-foot">
+      <button class="btn btn-sm" id="fd-upload">从电脑上传</button>
+      <button class="btn btn-sm" id="fd-mkdir">新建文件夹</button>
+      <button class="btn btn-sm" id="fd-zip">打包 ZIP</button>
+    </div>
+  </div>
+
+  <div class="fd-split"></div>
+
+  <!-- 下半栏：电脑 -->
+  <div class="fd-pane" id="fd-pane-local">
+    <div class="fd-pane-head">
+      <span class="fd-badge fd-badge-local">电脑</span>
+      <span class="fd-root" id="lc-root">还没选文件夹</span>
+      <span class="grow"></span>
+      <button class="icon-btn" id="lc-pick" title="选择本地工作目录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 13v4M10 15h4"/></svg>
+      </button>
+      <button class="icon-btn" id="lc-refresh" title="刷新">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      </button>
+    </div>
+    <div class="fd-path" id="lc-path"></div>
+    <div class="fd-list" id="lc-list"></div>
+    <div class="fd-foot" id="lc-foot">
+      <button class="btn btn-sm" id="lc-pick2">选择文件夹</button>
+      <span class="fd-hint" id="lc-hint">先选一个电脑上的文件夹，下载就会直接进这里</span>
+    </div>
+  </div>
+</section>
+
+<!-- 点文件后弹出的操作菜单（单击出菜单，跟资源管理器一样） -->
+<div id="ctx-menu" class="hidden" role="menu"></div>
+
+
+<section id="settings">
+  <div class="settings-left">
+    <button id="set-back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      设置
+    </button>
+    <div class="settings-brand">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.8"/><path d="M8 20h8M12 16v4"/></svg>
+      </div>
+      <h3>投屏工作台</h3>
+      <div class="ver" id="set-ver">0.1.0</div>
+      <div class="btns">
+        <button class="btn btn-ghost btn-sm" id="set-open-logs">打开日志目录</button>
+        <button class="btn btn-ghost btn-sm" id="set-open-data">打开数据目录</button>
+      </div>
+    </div>
+    <div class="settings-foot">
+      <button class="btn btn-danger btn-sm" id="set-quit" style="width:100%">退出程序</button>
+      <p class="foot-note">手机是主机 · 电脑是控制台<br />本地运行 · 不经过任何服务器</p>
+    </div>
+  </div>
+
+  <div class="settings-right">
+    <div class="grp">
+      <h4>外观</h4>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">主题</div></div>
+        <div class="set-actions">
+          <select id="set-theme">
+            <option value="light">白天</option>
+            <option value="dark">夜间</option>
+          </select>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt">
+          <div class="set-label">壁纸</div>
+          <div class="set-desc" id="set-wall-desc">换一张底色调，或者用你自己的图</div>
+        </div>
+        <div class="set-actions">
+          <select id="set-wallpaper">
+            <option value="gradient">默认</option>
+            <option value="aurora">淡色</option>
+            <option value="plain">纯色</option>
+            <option value="custom">自定义图片</option>
+          </select>
+          <button class="btn btn-sm" id="set-wall-pick">选图片</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h4>画面</h4>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">画质</div><div class="set-desc">越高越清楚，也越吃手机电量和 WiFi 带宽</div></div>
+        <div class="set-actions">
+          <select id="set-quality">
+            <option value="smooth">流畅</option>
+            <option value="balanced">均衡</option>
+            <option value="high">高清</option>
+          </select>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">最多同时开几个窗口</div></div>
+        <div class="set-actions">
+          <select id="set-max-windows">
+            <option value="1">1</option><option value="2">2</option>
+            <option value="3">3</option><option value="4">4</option><option value="5">5</option>
+          </select>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">窗口底部导航栏</div><div class="set-desc">「返回 / 重启 App」。虚拟屏上没有可用的桌面，也没有最近任务（底部上滑和 HOME 键都不起作用），所以用这两个按钮代替；也可以直接在画面左右边缘往里划来返回。想换 App 从左栏底部的「全部应用」或按 Win+A</div></div>
+        <div class="set-actions"><div class="switch" id="set-navbar"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">声音</div><div class="set-desc">打开后每个窗口标题栏会多一个小喇叭，点一下这一路出声（同时只有一路有声音）。需要 Android 13 以上；新开的窗口才生效</div></div>
+        <div class="set-actions"><div class="switch" id="set-audio"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">无操作时自动收起应用栏</div></div>
+        <div class="set-actions"><div class="switch" id="set-autohide"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">反转滚轮方向</div><div class="set-desc">滚轮往上拨页面却往下走的时候打开这个。默认取反过（跟着滚轮方向走），个别 App 自己反着实现，可以在这里翻回来</div></div>
+        <div class="set-actions"><div class="switch" id="set-wheel-flip"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">窗口尺寸跟着手机走</div><div class="set-desc">打开后，把窗口拖大拖小会真的改手机上那块屏的尺寸，App 会按新尺寸重新排版（像 CarPlus 那样）。关掉只缩放画面，App 布局不变。打开后新开的窗口才生效</div></div>
+        <div class="set-actions"><div class="switch" id="set-resize-display"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">窗口方向</div></div>
+        <div class="set-actions">
+          <select id="set-orientation">
+            <option value="portrait">竖屏</option>
+            <option value="landscape">横屏</option>
+          </select>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">模拟屏里画状态栏和导航条</div><div class="set-desc">打开后手机那块屏上会多出顶部的状态栏和底部的导航条，App 的排版就和手机上一模一样（关掉的话 App 会多占约 100 像素，底部标签栏看起来偏上）。代价是这两条会吃掉一点可用高度，而且上面的按钮点不动 —— 导航还是用窗口底部那排。新开的窗口才生效</div></div>
+        <div class="set-actions"><div class="switch" id="set-system-bars"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">界面密度</div><div class="set-desc">「平板布局」会自动把密度调低，让 App 以为自己在平板上，换成宽屏 / 多栏界面。<span id="set-density-desc"></span>Office、WPS 这类在电脑上想用宽屏布局就靠它</div></div>
+        <div class="set-actions">
+          <select id="set-density">
+            <option value="phone">跟随手机（手机版布局）</option>
+            <option value="tablet">平板布局（宽屏 / 多栏）</option>
+          </select>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">虚拟屏尺寸</div><div class="set-desc">「跟随手机」会按手机当前屏幕比例开窗，最不容易出问题</div></div>
+        <div class="set-actions">
+          <select id="set-vd-size">
+            <option value="follow">跟随手机</option>
+            <option value="custom">自定义</option>
+          </select>
+        </div>
+      </div>
+      <div class="set-row hidden" id="row-vd-custom">
+        <div class="set-txt"><div class="set-label">分辨率与 DPI</div><div class="set-desc">宽 × 高，DPI 填 0 表示跟随手机</div></div>
+        <div class="set-actions">
+          <div class="vd-inputs">
+            <input type="number" id="set-vd-w" placeholder="720" />
+            <span class="vd-x">×</span>
+            <input type="number" id="set-vd-h" placeholder="1560" />
+            <span class="vd-x">dpi</span>
+            <input type="number" id="set-vd-dpi" placeholder="0" min="0" max="1000" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h4>快捷键</h4>
+      <div class="set-row">
+        <div class="set-txt">
+          <div class="set-label">窗口</div>
+          <div class="set-desc"><span class="kbd">Alt</span>+<span class="kbd">Tab</span> 轮换窗口　<span class="kbd">Ctrl</span>+<span class="kbd">W</span> 关掉当前窗口　<span class="kbd">Win</span>+<span class="kbd">D</span> 全部隐藏 / 恢复</div>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt">
+          <div class="set-label">摆放</div>
+          <div class="set-desc"><span class="kbd">Win</span>+<span class="kbd">←</span> / <span class="kbd">→</span> 靠左 / 靠右半屏　<span class="kbd">Win</span>+<span class="kbd">↑</span> 铺满　<span class="kbd">Win</span>+<span class="kbd">↓</span> 还原　<span class="kbd">Win</span>+<span class="kbd">A</span> 全部应用</div>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-desc">这些键只在工作台窗口里生效；在输入框里打字、或对话框开着时自动让路，不会抢你正在打的字</div></div>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h4>连接</h4>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">使用方式</div><div class="set-desc">无线方便，有线最稳</div></div>
+        <div class="set-actions">
+          <select id="set-connect-mode">
+            <option value="wifi">无线</option>
+            <option value="usb">有线</option>
+          </select>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">切到固定端口</div><div class="set-desc">连无线时固定用 5555，比 mDNS 发现的临时端口稳，但需要重新激活一次</div></div>
+        <div class="set-actions"><div class="switch" id="set-fixed-port"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">adb 端口</div><div class="set-desc">默认用 5038，避免和手机上其他工具抢 5037</div></div>
+        <div class="set-actions">
+          <select id="set-adb-port">
+            <option value="5038">5038（推荐）</option>
+            <option value="5037">5037（系统默认）</option>
+          </select>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">手机地址</div><div class="set-desc">填 IP:端口，例如 192.168.1.10:5555；填了就连这个地址，不用等 mDNS 发现</div></div>
+        <div class="set-actions">
+          <input type="text" id="set-phone-addr" placeholder="192.168.1.10:5555" spellcheck="false" />
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">当前连接</div><div class="set-desc" id="set-conn-desc">未连接</div></div>
+        <div class="set-actions">
+          <button class="btn btn-ghost btn-sm hidden" id="set-wifi-to-usb">切回有线</button>
+          <button class="btn btn-sm" id="set-connect">管理连接</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h4>电源</h4>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">保持唤醒</div><div class="set-desc">投屏时每 4 秒给手机发一次活动，防止它自己睡过去</div></div>
+        <div class="set-actions"><div class="switch" id="set-keep-active"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt">
+          <div class="set-label">熄屏但继续投屏</div>
+          <div class="set-desc" id="set-screen-off-desc">真的关掉手机屏幕（背光断电，不是调暗），App 继续在电脑上跑、触摸照常。亮屏或退出程序时自动点亮</div>
+        </div>
+        <div class="set-actions"><div class="switch" id="set-screen-off"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">开窗后自动熄屏</div><div class="set-desc">每开一个新窗口就顺手关掉手机屏幕</div></div>
+        <div class="set-actions"><div class="switch" id="set-auto-screen-off"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt">
+          <div class="set-label">连上手机后自动熄屏</div>
+          <div class="set-desc">连上工作台后等这么多秒，就把手机屏幕关掉（省电，投屏和触摸不受影响）。选「关闭」则一直亮着</div>
+        </div>
+        <div class="set-actions">
+          <select id="set-auto-off-sec">
+            <option value="0">关闭</option>
+            <option value="5">5 秒</option>
+            <option value="10">10 秒</option>
+            <option value="30">30 秒</option>
+            <option value="60">60 秒</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="grp">
+      <h4>关于</h4>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">手机端 App</div><div class="set-desc" id="set-app-desc">连上手机后自动检查，没装就装</div></div>
+        <div class="set-actions">
+          <button class="btn btn-sm" id="set-app-install">重新安装手机端</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">开机自启</div><div class="set-desc" id="set-autolaunch-desc">开机后自动打开投屏工作台（默认关）</div></div>
+        <div class="set-actions"><div class="switch" id="set-autolaunch"></div></div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">桌面快捷方式</div><div class="set-desc" id="set-shortcut-desc">在桌面放一个启动图标（绿色免安装版默认不建）</div></div>
+        <div class="set-actions">
+          <button class="btn btn-sm" id="set-shortcut">创建</button>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-txt"><div class="set-label">恢复默认设置</div><div class="set-desc">窗口位置、画质、主题都会回到出厂状态</div></div>
+        <div class="set-actions">
+          <button class="btn btn-sm" id="set-reset">恢复默认</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="connect-dialog">
+  <h3 id="cd-title">连接手机</h3>
+  <p class="hint" id="cd-hint">手机和电脑要在同一个 WiFi 下。第一次连接推荐用数据线，最省事。</p>
+
+  <div class="dev-list" id="cd-devices"></div>
+
+  <div class="cd-block">
+    <div class="cd-block-head">
+      <span class="cd-step">1</span>
+      USB 插线
+      <button class="btn btn-ghost btn-sm" id="cd-usb-to-wifi">一键转无线</button>
+    </div>
+    <p class="cd-desc" id="cd-usb-desc">用数据线把手机连到电脑，手机上点「允许 USB 调试」。切换前会先检查电脑能不能 ping 通手机，不通就不切（切了会连不回来）。</p>
+  </div>
+
+  <div class="cd-block">
+    <div class="cd-block-head">
+      <span class="cd-step">2</span>
+      无线调试配对码
+    </div>
+    <p class="cd-desc">手机上打开「开发者选项 → 无线调试 → 使用配对码配对设备」，把弹窗里的三样填进来。</p>
+
+    <details class="cd-guide" id="cd-guide">
+      <summary>不知道「开发者选项」在哪？按你的手机品牌看步骤</summary>
+      <div class="cd-guide-body">
+        <select id="cd-brand">
+          <option value="honor">荣耀 / 华为（HarmonyOS / MagicOS）</option>
+          <option value="xiaomi">小米 / Redmi / POCO</option>
+          <option value="oppo">OPPO / 一加 / realme</option>
+          <option value="vivo">vivo / iQOO</option>
+          <option value="samsung">三星</option>
+          <option value="other">其他品牌</option>
+        </select>
+        <ol class="cd-guide-steps" id="cd-guide-steps"></ol>
+        <p class="cd-note" id="cd-guide-tip"></p>
+      </div>
+    </details>
+
+    <div class="cd-row3">
+      <input id="cd-pair-ip" type="text" placeholder="手机 IP" spellcheck="false" />
+      <input id="cd-pair-port" type="text" placeholder="配对端口" spellcheck="false" />
+      <input id="cd-pair-code" type="text" placeholder="六位配对码" inputmode="numeric" maxlength="6" spellcheck="false" />
+    </div>
+    <div class="cd-inline">
+      <button class="btn btn-sm" id="cd-pair-do">配对并连接</button>
+      <span class="cd-note" id="cd-pair-note"></span>
+    </div>
+  </div>
+
+  <div class="cd-block">
+    <div class="cd-block-head">
+      <span class="cd-step">3</span>
+      手动输入地址
+    </div>
+    <p class="cd-desc">已经知道 IP 和端口（固定端口模式一般是 5555），直接填这里。</p>
+    <input id="cd-addr" type="text" placeholder="192.168.1.10:5555" spellcheck="false" />
+  </div>
+
+  <div class="dlg-actions">
+    <button class="btn btn-ghost btn-sm" id="cd-scan">重新扫描附近设备</button>
+    <span class="grow"></span>
+    <button class="btn btn-sm" id="cd-cancel">取消</button>
+    <button class="btn btn-sm btn-primary" id="cd-confirm">连接</button>
+  </div>
+</section>
+
+<div id="toast-host"></div>
+
+<!-- FullCalendar 7.1.5（MIT）。v7 把 dayGrid/timeGrid/list 都打进主包，不要再引
+     @fullcalendar/* 那些 v6 的老包；类名是哈希的，只能用 --fc-classic-* 变量换肤。 -->
+<link rel="stylesheet" href="vendor/fullcalendar-skeleton.css" />
+<link rel="stylesheet" href="vendor/fullcalendar-classic.palette.css" />
+<link rel="stylesheet" href="vendor/fullcalendar-classic.theme.css" />
+<script src="vendor/fullcalendar.global.js"></script>
+<script src="vendor/fullcalendar-locales-all.global.js"></script>
+<script src="vendor/fullcalendar-classic.global.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

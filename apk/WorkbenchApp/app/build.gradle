@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.workbench.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.workbench.app'
+        minSdk 28
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        release {
+            // 本地打包签名：固定 keystore（换机器重装需要先卸载旧版）
+            storeFile file('../../workbench.keystore')
+            storePassword 'workbench123'
+            keyAlias 'workbench'
+            keyPassword 'workbench123'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+}

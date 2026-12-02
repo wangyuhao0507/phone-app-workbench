@@ -1,0 +1,52 @@
+/* 投屏工作台 · 设计令牌（方向 C 极简白）
+ *
+ * 这一套是用户 m13662 在三个方向里选定的：
+ *   「我觉得第三版这个好看」
+ * 原始稿在 drafts/ 里（home-a 专业科技、home-b 运动能量），不要再改它们。
+ *
+ * 选型理由，改之前先看：
+ *   - 主色是近黑 #18181B，不是蓝。蓝色只留给「进行中/已连接」这类状态和一个
+ *     主按钮，界面靠字号和留白分层，不靠彩色块。整屏只有一个强调色，眼睛不累。
+ *   - 圆角 10px，阴影极浅（0 1px 2px），像纸不像塑料。别加大阴影和渐变。
+ *   - 边框线很浅（#E4E4E7 和 #F0F0F1 两级），隔断靠 1px 线而不是色块。
+ *   - 数字全部 tabular-nums，帧率/文件大小跳动时不晃。
+ */
+
+:root {
+  /* 面 */
+  --bg: #FAFAF9;          /* 页面底，微暖的米白，不是纯白 */
+  --surface: #FFFFFF;     /* 卡片、顶栏、侧栏 */
+  --surface-2: #FCFCFC;   /* hover 时往这里靠 */
+  --line: #E4E4E7;        /* 主要分隔线 */
+  --line-2: #F0F0F1;      /* 次要分隔线、hover 底 */
+
+  /* 字 */
+  --text: #18181B;        /* 标题、主文本 */
+  --muted: #6B6B73;       /* 正文、说明 */
+  --dim: #9A9AA2;         /* 辅助、次要信息、占位 */
+
+  /* 强调 */
+  --primary: #18181B;     /* 主按钮底（近黑，不是蓝） */
+  --primary-ink: #FFFFFF; /* 主按钮字 */
+  --accent: #2563EB;      /* 唯一的蓝：已连接、进行中、链接 */
+  --accent-dim: #F4F6FF;  /* 选中行底色 */
+  --danger: #DC2626;
+  --danger-dim: #FEF2F2;
+  --ok: #16A34A;
+
+  /* 形 */
+  --r: 10px;              /* 卡片、弹窗 */
+  --r-sm: 8px;            /* 按钮、输入框、行 */
+  --r-xs: 7px;
+  --r-pill: 999px;
+  --sh: 0 1px 2px rgba(24, 24, 27, .06);
+  --sh-lg: 0 8px 28px rgba(24, 24, 27, .12);
+
+  /* 字族 */
+  --font: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "SF Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
+
+  /* 尺寸 */
+  --topbar-h: 56px;
+  --rail-w: 284px;
+}

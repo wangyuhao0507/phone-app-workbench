@@ -1,0 +1,1232 @@
+/* 投屏工作台 · 样式（方向 C · 极简白）
+ *
+ * 设计稿：design/ui-redesign/home.html（用户 m13662 选定），
+ * 令牌：design/ui-redesign/tokens.css —— 两处的取值必须一致。
+ *
+ * 这一版的规矩，改之前先看：
+ *   1. 主色是近黑 #18181B，不是蓝。蓝 #2563EB 只给「已连接 / 进行中 / 链接」，
+ *      整屏只有一个强调色。别往卡片上堆彩色。
+ *   2. 靠字号、字重、留白和 1px 线分层，不靠色块和阴影。阴影只有 0 1px 2px。
+ *   3. 圆角 10px（卡片/弹窗）、8px（按钮/行/输入框）。别用胶囊做大按钮。
+ *   4. 数字 tabular-nums，帧率和文件大小跳动时不晃。
+ */
+
+:root {
+  /* 面 */
+  --bg: #FAFAF9;
+  --surface: #FFFFFF;
+  --surface-2: #FCFCFC;
+  --line: #E4E4E7;
+  --line-2: #F0F0F1;
+
+  /* 字 */
+  --text: #18181B;
+  --muted: #6B6B73;
+  --dim: #9A9AA2;
+
+  /* 强调 */
+  --primary: #18181B;
+  --primary-ink: #FFFFFF;
+  --accent: #2563EB;
+  --accent-dim: #F4F6FF;
+  /* 强调色的描边/悬停底色。2026-11-30 补：音频按钮 hover 早就引用了它，
+     但一直没定义，浏览器只能当成「无效值」丢掉，那一下 hover 其实是没效果的。 */
+  --accent-line: #DDE5FE;
+  --danger: #DC2626;
+  --danger-dim: #FEF2F2;
+  --ok: #16A34A;
+
+  /* 形 */
+  --r: 10px;
+  --r-sm: 8px;
+  --r-xs: 7px;
+  --r-pill: 999px;
+  --sh: 0 1px 2px rgba(24, 24, 27, .06);
+  --sh-lg: 0 8px 28px rgba(24, 24, 27, .12);
+  /* 投屏窗口的边框与阴影（用户 m33894 第 4 条：窗口之间没有边界，一叠就分不清） */
+  --win-edge: #D4D4D9;
+  --win-sh: 0 12px 30px rgba(24, 24, 27, .13), 0 2px 6px rgba(24, 24, 27, .06);
+
+  /* 字族 */
+  --font: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: "SF Mono", "Cascadia Mono", Consolas, "Courier New", monospace;
+
+  /* 尺寸 */
+  --topbar-h: 56px;
+  --rail-w: 284px;
+  /* 右列宽度 = 整页/3，app.js 在每次重排时覆盖它。
+     放在根上是因为文件面板的 DOM 在 #desktop 外面，也要读同一个值。 */
+  --side-w: 435px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+  height: 100vh;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+select { font: inherit; color: inherit; }
+input { font: inherit; color: inherit; }
+svg { display: block; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 壁纸层：极简白不要背景图，四档壁纸都退化成极淡的色调，别抢内容 */
+#wallpaper {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: var(--bg);
+}
+body[data-wallpaper="aurora"] #wallpaper {
+  background:
+    radial-gradient(60% 45% at 18% 0%, rgba(37, 99, 235, .06), transparent 70%),
+    radial-gradient(50% 40% at 88% 8%, rgba(22, 163, 74, .05), transparent 70%),
+    var(--bg);
+}
+body[data-wallpaper="plain"] #wallpaper { background: var(--bg); }
+body[data-wallpaper="custom"] #wallpaper { background: #F2F2F0; }
+#wallpaper-img {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none; display: none;
+  background-size: cover; background-position: center;
+}
+#wallpaper-img.on { display: block; }
+body[data-wallpaper="custom"] #wallpaper-img.on::after {
+  content: ''; position: absolute; inset: 0;
+  background: rgba(250, 250, 249, .82);
+}
+#wallpaper svg, .stars, #g-star, #g-ridge, #g-ridge2 { display: none; }
+
+/* ===== 骨架 ===== */
+#desktop {
+  position: relative; z-index: 1;
+  height: 100vh;
+  display: grid;
+  /* 右侧多一列放「日历 + 待办」（用户 m33294：不在上方展示，在最右侧展示）。
+     收起时整列收成 0，没连手机时也收成 0（欢迎页占满宽度）。
+     宽度 = 整页 / 3，由 app.js 按 pageColumnWidth() 写到 :root 的 --side-w 上
+     （文件面板在 #desktop 外面，也要用同一个宽度，所以变量放在根上）。 */
+  grid-template-rows: var(--topbar-h) minmax(0, 1fr);
+  grid-template-columns: var(--rail-w) minmax(0, 1fr) var(--side-w);
+  grid-template-areas:
+    "topbar topbar topbar"
+    "appbar stage homeside";
+}
+#desktop.side-off { grid-template-columns: var(--rail-w) minmax(0, 1fr) 0; }
+/* 收起态右列必须是 0：整页要能放下三列（每列 = 整页/3），
+   留 46px 竖条会让第三列正好差 46px 挤不进去（用户 m33894 第 1 条：
+   窗口大小不能因为收起/展开而变化）。收起后的展开入口做成浮在右缘的小条。 */
+#desktop.side-collapsed { --side-w: 0px; }
+
+/* ===== 顶栏 ===== */
+#topbar {
+  grid-area: topbar;
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+#brand {
+  display: flex; align-items: center; gap: 9px;
+  font-size: 13.5px; font-weight: 600; letter-spacing: -.02em;
+}
+#brand .brand-mark { width: 20px; height: 20px; display: grid; place-items: center; color: var(--text); }
+.tb-sep { width: 1px; height: 16px; background: var(--line); }
+.topbar-grow { flex: 1 1 auto; }
+
+/* 状态胶囊 */
+#status-pill {
+  display: flex; align-items: center; gap: 8px;
+  height: 26px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--r-pill);
+  font-size: 12px; color: var(--muted); cursor: pointer;
+  transition: border-color .14s, background .14s;
+  max-width: 460px;
+}
+#status-pill:hover { border-color: #D0D0D6; background: var(--surface-2); }
+#status-pill .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--dim); flex: 0 0 auto; }
+#status-pill.on { border-color: rgba(37, 99, 235, .35); }
+#status-pill.on .dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, .1); }
+#status-pill .sp-model { color: var(--text); font-weight: 500; }
+#status-pill .sp-sep { color: var(--line); }
+#status-pill .sp-meta {
+  color: var(--dim); font-size: 11.5px;
+  max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#status-pill .sp-batt {
+  display: flex; align-items: center; gap: 4px;
+  color: var(--dim); font-size: 11.5px; font-family: var(--mono);
+}
+#status-pill .sp-batt svg { width: 13px; height: 13px; }
+#status-pill .sp-batt.hidden { display: none; }
+
+/* 剪贴板同步小圆点（用户 m27676 第 1 条）
+   原来是每同步一次就在底部弹一条 toast，用户高频复制时整屏都是
+   「已同步手机剪贴板：…」。现在降级成胶囊旁边一颗会自己消失的圆点：
+   · 平时 .hidden（不占位）
+   · 手机复制一次 → 亮 1.6 秒 → 淡出
+   · 点它才展开那 12 个字（.open 状态），再点一次收起
+   刻意做小：它是旁证，不是通知。 */
+.clip-dot {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 8px 0 6px;
+  border: 1px solid transparent; border-radius: var(--r-pill);
+  background: transparent; color: var(--muted);
+  font-size: 11.5px; font-family: var(--mono);
+  cursor: pointer; max-width: 220px;
+  transition: opacity .2s, background .14s, border-color .14s;
+}
+.clip-dot.hidden { display: none; }
+.clip-dot .cd-ring {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #16A34A; box-shadow: 0 0 0 3px rgba(22, 163, 74, .16);
+  flex: 0 0 auto; animation: clip-pop .5s ease-out;
+}
+.clip-dot .cd-text {
+  display: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.clip-dot.open {
+  background: var(--surface); border-color: var(--line);
+  cursor: default; max-width: 260px;
+}
+.clip-dot.open .cd-text { display: inline; color: var(--text); }
+.clip-dot:hover { background: var(--surface-2); }
+@keyframes clip-pop {
+  from { transform: scale(.4); opacity: 0; }
+  to   { transform: scale(1);  opacity: 1; }
+}
+
+/* 顶栏右侧按钮：文字 + 图标 */
+#dock { display: flex; align-items: center; gap: 2px; }
+.dock-btn {
+  height: 30px; padding: 0 11px;
+  border-radius: var(--r-sm);
+  display: flex; align-items: center; gap: 6px;
+  color: var(--muted); font-size: 12.5px;
+  transition: background .14s, color .14s;
+}
+.dock-btn:hover { background: var(--line-2); color: var(--text); }
+.dock-btn.active { background: var(--accent-dim); color: var(--accent); }
+.dock-btn[disabled] { opacity: .4; cursor: default; }
+.dock-btn svg { width: 14px; height: 14px; }
+#dock-label { display: none; }
+
+/* 右下角浮动操作条 */
+#stage-dock { display: none; }
+
+/* ===== 应用栏 ===== */
+#appbar {
+  grid-area: appbar;
+  min-height: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  display: flex; flex-direction: column;
+}
+#appbar-head { padding: 18px 18px 12px; display: flex; flex-direction: column; gap: 12px; }
+#appbar-tools { display: flex; gap: 2px; justify-content: flex-end; }
+.ah-title {
+  display: flex; align-items: baseline; justify-content: space-between;
+  font-size: 13px; font-weight: 600; letter-spacing: -.01em;
+}
+#appbar-count { font-size: 11.5px; color: var(--dim); font-weight: 400; }
+#appbar-search {
+  height: 34px; border: 1px solid var(--line); border-radius: var(--r-sm);
+  display: flex; align-items: center; gap: 8px; padding: 0 11px;
+  color: var(--dim); font-size: 12.5px;
+  transition: border-color .14s;
+}
+#appbar-search:hover { border-color: #D0D0D6; }
+#appbar-search:focus-within { border-color: var(--accent); }
+#appbar-search svg { width: 13px; height: 13px; flex: 0 0 auto; }
+#appbar-search input {
+  flex: 1 1 auto; min-width: 0;
+  border: 0; outline: none; background: transparent;
+  color: var(--text); font-size: 12.5px;
+}
+#appbar-search input::placeholder { color: var(--dim); }
+
+#app-grid {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 2px 10px 12px;
+  display: flex; flex-direction: column; align-content: start;
+}
+/* 滚动条统一在文件末尾用一套全局规则（深/浅两色），这里只保留宽度 */
+#app-grid::-webkit-scrollbar { width: 8px; }
+
+.app-item {
+  display: flex; align-items: center; gap: 11px;
+  height: 44px; padding: 0 8px;
+  border-radius: var(--r-sm);
+  text-align: left; width: 100%;
+  transition: background .14s;
+  flex: 0 0 auto;
+}
+.app-item:hover { background: var(--line-2); }
+.app-item:active { background: #EAEAEC; }
+.app-item.running { background: var(--accent-dim); }
+.app-item.running:hover { background: #EDF1FF; }
+.ai-icon {
+  width: 28px; height: 28px; border-radius: var(--r-sm);
+  flex: 0 0 auto; display: grid; place-items: center;
+  overflow: hidden;
+}
+.ai-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ai-fallback { font-size: 11px; font-weight: 600; color: var(--muted); }
+.ai-label {
+  flex: 1 1 auto; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 13px;
+}
+/* 「已开」用文字徽章，不用右上角小圆点（小圆点在白底上看不见） */
+.app-item.running::after {
+  content: '已开';
+  flex: 0 0 auto; font-size: 11px; color: var(--accent);
+}
+/* 没有桌面入口的 App（手机侧 PackageManager 给的 X 标记）：点它注定是空窗口，置灰 */
+.app-item.app-noentry .ai-icon,
+.app-item.app-noentry .ai-label { opacity: .42; }
+.app-item.app-noentry::after {
+  content: '无入口';
+  flex: 0 0 auto; font-size: 10.5px; color: var(--dim);
+}
+#appbar:not(.wide) .app-item.app-noentry::after { display: none; }
+/* 自适应图标只抽到前景层时（白字形透明底），给个深色底板，浅色界面才看得见 */
+.ai-icon.light-glyph { background: #2B3547; box-shadow: inset 0 0 0 1px rgba(24, 24, 27, .14); }
+.ai-icon.light-glyph img { width: 74%; height: 74%; }
+.ai-icon.light-glyph .ai-fallback { color: #fff; }
+
+#appbar-foot {
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--line-2);
+  display: flex; flex-direction: column; gap: 7px;
+}
+#appbar-foot .btn { justify-content: center; width: 100%; box-shadow: none; }
+#appbar-foot-text { color: var(--dim); font-size: 11.5px; text-align: center; }
+
+/* 应用栏收起态（只留图标）。
+   注意：列宽由 #desktop 的 grid-template-columns 决定，而 #desktop 是 #appbar 的父级，
+   在 #appbar 自己身上改变量不生效 —— 必须用 :has() 让父级跟着换列宽，
+   否则点收起只是把内容藏了，左栏还占着 284px，看着像没反应。 */
+#desktop:has(#appbar:not(.wide)) { --rail-w: 68px; }
+#appbar:not(.wide) #appbar-search,
+#appbar:not(.wide) .ah-title .txt { display: none; }
+#appbar:not(.wide) .app-item { justify-content: center; padding: 0; }
+#appbar:not(.wide) .ai-label,
+#appbar:not(.wide) .app-item.running::after { display: none; }
+#appbar:not(.wide) #appbar-head { padding: 14px 10px 10px; align-items: center; }
+#appbar:not(.wide) #appbar-foot { padding: 12px 8px 14px; }
+#appbar:not(.wide) #appbar-foot .btn svg { margin: 0; }
+#appbar:not(.wide) #appbar-foot-text { display: none; }
+#appbar.hidden-idle { opacity: 0; pointer-events: none; }
+
+/* ===== 舞台 ===== */
+/* 舞台从上到下三段：日历+待办（可收起）→ 投屏窗口区。#welcome 是绝对定位的
+   整块覆盖层，没连手机时铺满整个舞台（用户 m29738）。 */
+#stage {
+  grid-area: stage;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  padding: 16px 12px 12px 14px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 欢迎区：不留白卡，直接坐在页面底上（方向 C 的做法） */
+#welcome {
+  position: absolute; inset: 0;
+  padding: 32px 36px 20px;
+  overflow-y: auto;
+  display: flex; flex-direction: column;
+}
+#welcome.hidden { display: none; }
+.welcome-main { max-width: 660px; }
+#wa-eyebrow { font-size: 11.5px; color: var(--dim); letter-spacing: .01em; }
+.welcome-logo {
+  font-size: 34px; line-height: 1.28; letter-spacing: -.02em; font-weight: 600;
+  margin: 10px 0 0; color: var(--text);
+}
+.welcome-logo em { font-style: normal; color: var(--dim); }
+.welcome-sub { color: var(--muted); font-size: 13.5px; line-height: 1.8; margin-top: 16px; max-width: 36em; }
+
+.welcome-steps { display: flex; flex-direction: column; margin-top: 26px; }
+.ws {
+  display: flex; gap: 14px; align-items: flex-start;
+  padding: 13px 0; border-top: 1px solid var(--line-2);
+}
+.ws:last-child { border-bottom: 1px solid var(--line-2); }
+.ws-n { width: 20px; flex: 0 0 auto; font-size: 11.5px; color: var(--dim); padding-top: 2px; font-family: var(--mono); }
+.ws.done .ws-n { color: var(--accent); }
+.ws-t { font-size: 13px; line-height: 1.65; color: var(--muted); }
+.ws-t b { color: var(--text); font-weight: 600; }
+
+.welcome-actions { display: flex; gap: 10px; margin-top: 26px; align-items: center; }
+
+/* 底部一行元信息（对应设计稿 footline） */
+#wa-foot {
+  margin-top: auto; padding-top: 22px;
+  display: flex; gap: 26px; color: var(--dim); font-size: 11.5px;
+  border-top: 1px solid var(--line);
+}
+#wa-foot .wa-row { display: flex; gap: 5px; align-items: baseline; }
+#wa-foot .wa-k { color: var(--dim); }
+#wa-foot .wa-v { color: var(--muted); font-weight: 500; }
+#wa-foot .wa-v.ok { color: var(--accent); }
+#wa-foot .wa-v.bad { color: var(--danger); }
+
+/* 舞台下半部分：说明这里将来放窗口（对应设计稿的 .empty）。
+   只用一条极细的上分隔线，不加框 —— 加虚线框会像「表单占位」，
+   而设计稿这里是留白 + 一行小字。 */
+#wa-empty {
+  flex: 1 1 auto;
+  min-height: 160px;
+  margin-top: 26px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line-2);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 7px;
+}
+#wa-empty .we-t { font-size: 13px; color: var(--muted); font-weight: 500; }
+#wa-empty .we-s { font-size: 12px; color: var(--dim); max-width: 26em; line-height: 1.75; }
+/* 第三行提示（缩放说明）：比正文再淡一档、窄一点，别抢主提示的注意力 */
+#wa-empty .we-hint { margin-top: 4px; font-size: 11.5px; color: var(--dim); opacity: .85; max-width: 34em; }
+
+/* ===== 右侧栏：日历 + 待办（用户 m33294「不在上方展示了 在最右侧展示」） =====
+   原来这块压在窗口区上方、独占 360~430px 竖向空间，窗口只能挤在下面；
+   现在改成右侧一整列，样式做成和投屏窗口同一种卡片（上：月历；下：待办）。 */
+/* 右列（日历待办 / 文件面板）与投屏窗口用同一套卡片语言（用户 m34202：
+   「能不能和投屏窗口一致 上面和下面都有间隙 大小也一样」）。
+   做法：#homeside 只当栅格单元，给它和舞台一样的上下留白（上 16、下 12），
+   #home-panel / #file-drawer 本身才是有边框、圆角、阴影的「卡片」，
+   宽度用 --side-w（= 一列的宽度，由 app.js 按整页/3 写进来）。 */
+#homeside {
+  grid-area: homeside;
+  min-width: 0; min-height: 0;
+  display: flex; flex-direction: column;
+  padding: 16px 12px 12px 0;
+  background: transparent;
+  overflow: hidden;
+}
+#homeside.hidden { display: none; }
+
+#home-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--win-edge);
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--win-sh);
+}
+#home-panel.hidden { display: none; }
+
+.hp-head {
+  flex: 0 0 38px; height: 38px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 8px 0 12px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-2);
+}
+/* 和 .win-bar 同一套排法：图标 15、名称 12.5/500、小字 11 mono、右侧 27px 图标按钮 */
+.hp-ico { display: flex; align-items: center; color: var(--muted); flex: 0 0 auto; }
+.hp-ico svg { width: 15px; height: 15px; }
+.hp-name { font-size: 12.5px; font-weight: 500; color: var(--text); flex: 0 0 auto; }
+#hp-summary {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 11px; color: var(--dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#hp-summary.is-clear { color: var(--muted); font-weight: 500; }
+/* 那行小字（上次发到手机的时间）挪进卡片内容区顶部，标题栏就能保持 38px，
+   和投屏窗口的标题栏一样高（用户 m34202 要「统一逻辑语言」） */
+.hp-sub { flex: 0 0 auto; padding: 8px 12px 0; font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-tools { margin-left: auto; display: flex; gap: 6px; flex: 0 0 auto; align-items: center; }
+.hp-tools .btn { height: 26px; padding: 0 10px; font-size: 12px; }
+.hp-tools .icon-btn { width: 26px; height: 26px; }
+.hp-tools .icon-btn svg { width: 15px; height: 15px; }
+
+/* 右侧栏里改成上下排：上「月历」（固定高度，够看 5~6 行），下「待办」（占满剩余） */
+.hp-body {
+  flex: 1 1 auto; min-height: 0;
+  display: flex; flex-direction: column;
+}
+.hp-cal { flex: 0 0 auto; min-width: 0; height: 272px; padding: 8px 10px 10px; border-bottom: 1px solid var(--line-2); }
+#hp-calendar { width: 100%; height: 100%; }
+
+/* FullCalendar v7 的类名全是哈希的，只能用官方 CSS 变量换肤 */
+#home-panel {
+  --fc-classic-primary: var(--accent);
+  --fc-classic-button: var(--surface);
+  --fc-classic-button-border: var(--line);
+  --fc-classic-button-foreground: var(--muted);
+  --fc-classic-button-strong: var(--text);
+  --fc-classic-button-strong-border: var(--text);
+  --fc-classic-background: var(--surface);
+  --fc-classic-foreground: var(--text);
+  --fc-classic-border: var(--line-2);
+  --fc-classic-strong-border: var(--line);
+  --fc-classic-muted-foreground: var(--muted);
+  --fc-classic-faint-foreground: var(--dim);
+  --fc-classic-today: rgba(37, 99, 235, .07);
+  --fc-classic-event: var(--accent);
+}
+
+.hp-todo { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 10px 12px 12px; }
+.td-add { flex: 0 0 auto; display: flex; gap: 6px; margin-bottom: 8px; }
+.td-add input {
+  flex: 1 1 auto; min-width: 0; height: 30px;
+  padding: 0 10px; font-size: 12.5px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--bg); color: var(--text); outline: none;
+}
+.td-add input:focus { border-color: var(--accent); background: var(--surface); }
+.td-add .btn { height: 30px; padding: 0 12px; font-size: 12.5px; flex: 0 0 auto; }
+
+#td-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -2px; }
+#td-list::-webkit-scrollbar { width: 8px; }
+
+.td-sec { padding: 7px 2px 3px; font-size: 11px; color: var(--dim); letter-spacing: .02em; }
+.td-sec:first-child { padding-top: 0; }
+.td-sec.bad { color: var(--danger); }
+
+.td-row {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 6px 6px; border-radius: var(--r-sm);
+  font-size: 12.5px; line-height: 1.55; color: var(--text);
+}
+.td-row:hover { background: var(--bg); }
+.td-row .td-box {
+  flex: 0 0 auto; width: 14px; height: 14px; margin-top: 2px;
+  border: 1.5px solid var(--line-2); border-radius: 4px;
+  background: var(--surface); cursor: pointer;
+  border-color: var(--dim);
+}
+.td-row.done .td-box { background: var(--muted); border-color: var(--muted); }
+.td-row .td-t { flex: 1 1 auto; min-width: 0; word-break: break-word; }
+.td-row.done .td-t { color: var(--dim); text-decoration: line-through; }
+.td-row .td-date { flex: 0 0 auto; font-size: 11px; color: var(--dim); font-family: var(--mono); padding-top: 1px; }
+.td-row .td-date.bad { color: var(--danger); }
+.td-row.pri .td-t { font-weight: 600; }
+.td-row .td-note { display: block; font-size: 11.5px; color: var(--dim); margin-top: 2px; }
+.td-row .td-del {
+  flex: 0 0 auto; width: 18px; height: 18px; margin-top: 1px;
+  border: 0; background: none; color: var(--dim);
+  font-size: 13px; line-height: 1; cursor: pointer; opacity: 0; border-radius: 4px;
+}
+.td-row:hover .td-del { opacity: 1; }
+.td-row .td-del:hover { background: var(--line-2); color: var(--danger); }
+
+.td-empty { padding: 18px 4px; text-align: center; font-size: 12px; color: var(--dim); line-height: 1.8; }
+
+/* 收起后的展开入口。右列已经收成 0 了（好让整页放下三列），
+   所以这条改成浮在右缘的窄条（fixed 不受 #homeside 的 overflow 裁剪）。
+   宽度 30px、半透明，鼠标移上去变实。 */
+#home-bar {
+  flex: 1 1 auto;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: flex-start;
+  gap: 10px; padding: 10px 0;
+  min-height: 0;
+}
+#desktop.side-collapsed #home-bar {
+  position: fixed;
+  top: var(--topbar-h); right: 0; bottom: 0;
+  width: 30px;
+  z-index: 46;
+  gap: 12px; padding: 12px 0 0;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  opacity: .55;
+  transition: opacity .15s ease;
+}
+#desktop.side-collapsed #home-bar:hover { opacity: 1; }
+#home-bar.hidden { display: none; }
+#home-bar .hb-text { font-size: 11.5px; color: var(--dim); writing-mode: vertical-rl; letter-spacing: .14em; }
+#home-bar .icon-btn { width: 26px; height: 26px; flex: 0 0 auto; }
+#home-bar .icon-btn svg { width: 15px; height: 15px; }
+
+/* 投屏窗口区：所有 .win 都挂在这里，窗口几何全按这块算 */
+#win-area {
+  flex: 1 1 auto;
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+#win-area.hidden { display: none; }
+
+/* 没有窗口时，窗口区自己给一句提示（原来这句在 #wa-empty 里，跟着说明一起
+   收起来了；现在连上手机就看不到说明，提示得留在窗口区） */
+#wa-hint {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  text-align: center; gap: 6px;
+  pointer-events: none;
+  border: 1px dashed var(--line);
+  border-radius: var(--r);
+  /* 必须跟着主题走：写死 rgba(255,255,255,.5) 在深色主题下是一块发白的灰板 */
+  background: var(--surface-2);
+}
+#wa-hint.hidden { display: none; }
+#wa-hint .we-t { font-size: 13px; color: var(--muted); }
+#wa-hint .we-s { font-size: 11.5px; color: var(--dim); max-width: 30em; line-height: 1.8; }
+
+/* ===== 按钮 ===== */
+.btn {
+  height: 36px; padding: 0 16px;
+  border-radius: 9px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--text);
+  font-size: 13px; font-weight: 500;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  cursor: pointer; transition: .14s; box-shadow: var(--sh);
+  white-space: nowrap;
+}
+.btn:hover { border-color: #D0D0D6; background: var(--surface-2); }
+.btn:active { background: var(--line-2); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.btn-primary:hover { background: #000; border-color: #000; }
+.btn-ghost { border-color: transparent; box-shadow: none; background: transparent; color: var(--muted); }
+.btn-ghost:hover { color: var(--text); background: var(--line-2); border-color: transparent; }
+.btn-danger { color: var(--danger); border-color: #F0C9C9; background: var(--surface); }
+.btn-danger:hover { background: var(--danger-dim); border-color: #E9B4B4; }
+.btn-sm { height: 30px; padding: 0 11px; font-size: 12.5px; border-radius: var(--r-sm); }
+.btn svg { width: 14px; height: 14px; }
+
+.icon-btn {
+  width: 30px; height: 30px; border-radius: var(--r-sm);
+  display: grid; place-items: center;
+  color: var(--muted); transition: background .14s, color .14s;
+}
+.icon-btn:hover { background: var(--line-2); color: var(--text); }
+.icon-btn svg { width: 14px; height: 14px; }
+
+.muted { color: var(--dim); }
+.hidden { display: none !important; }
+
+/* ===== 投屏窗口 ===== */
+.win {
+  position: absolute;
+  background: var(--surface);
+  border: 1px solid var(--win-edge);
+  border-radius: var(--r);
+  box-shadow: var(--win-sh);
+  min-width: 240px; min-height: 260px;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  transition: box-shadow .14s, border-color .14s;
+}
+.win:hover { border-color: var(--line-strong, var(--win-edge)); }
+.win.focused { border-color: rgba(96, 165, 250, .55); box-shadow: 0 0 0 1px rgba(96, 165, 250, .22), var(--win-sh); }
+.win.minimized { display: none; }
+.win.filled { border-radius: 0; border-color: transparent; box-shadow: none; }
+.win.zoomed .win-bar { cursor: default; }
+/* 拖动时贴住舞台边缘的高亮暗示（用户 m27676 第 2 条要的「吸附」）。
+   只改边框/阴影，不动位置尺寸 —— 不能让人一拖窗口就变样。 */
+.win.snapped { border-color: rgba(96, 165, 250, .7); box-shadow: 0 0 0 2px rgba(96, 165, 250, .26), var(--win-sh); }
+
+.win-bar {
+  height: 38px; flex: 0 0 38px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 6px 0 12px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-2);
+  cursor: grab;
+}
+.win-bar:active { cursor: grabbing; }
+.win-bar img { width: 15px; height: 15px; flex: 0 0 auto; }
+.win-title {
+  flex: 1 1 auto; min-width: 0;
+  font-size: 12.5px; font-weight: 500;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.win-badge { font-size: 11px; color: var(--dim); font-family: var(--mono); flex: 0 0 auto; }
+.win-actions { display: flex; align-items: center; gap: 0; flex: 0 0 auto; }
+.win-actions .icon-btn { width: 27px; height: 27px; }
+.win-actions .icon-btn svg { width: 13px; height: 13px; }
+/* 小喇叭：开着的时候用强调色，一眼能看出哪一路在出声 */
+.icon-btn-audio.on { color: var(--accent); background: var(--accent-dim); }
+.icon-btn-audio.on:hover { background: var(--accent-line); }
+
+.win-canvas-wrap {
+  flex: 1 1 auto; min-height: 0;
+  position: relative; display: flex;
+  align-items: center; justify-content: center;
+  /* 画面按等比缩进窗口后，左右/上下会剩下一条「信箱」空档。
+     浅色主题下用 #0B1017 就成了两根黑边（用户 m35234 第 2 条），
+     这里按主题给浅灰，深色主题在后面覆盖成近黑。 */
+  background: #F2F2F4;
+  overflow: hidden;
+}
+.win-canvas-wrap canvas {
+  display: block;
+  max-width: 100%; max-height: 100%;
+  image-rendering: auto;
+}
+/* 1:1 原尺寸：解除 max-* 让画布按原生像素铺开，窗口内滚动查看 */
+.win.actual .win-canvas-wrap { display: block; overflow: auto; overscroll-behavior: contain; }
+.win.actual .win-canvas-wrap canvas { max-width: none; max-height: none; }
+
+/* 承接输入法组字的可编辑层。
+   浏览器只在可编辑元素上启动 IME —— 窗口根节点是 div，中文一个字也打不进去
+   （2026-11-27 第三方评审 P0-1）。这一层要真的可编辑，所以不能 display:none
+   或 visibility:hidden（那样拿不到焦点），只能压到透明、零尺寸：
+   pointer-events:none 保证它不挡画布上的鼠标/触摸注入；
+   width/height 0 + overflow hidden 让它不撑开布局也不显示系统光标。 */
+.win-ime {
+  position: absolute; left: 0; top: 0;
+  width: 1px; height: 1px;
+  padding: 0; margin: 0; border: 0;
+  opacity: 0; color: transparent; background: transparent;
+  caret-color: transparent;
+  overflow: hidden; white-space: nowrap;
+  pointer-events: none;
+  outline: none;
+  /* 不能在滚动时把窗口滚走 */
+  contain: strict;
+}
+
+.win-overlay {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; background: rgba(255, 255, 255, .86);
+  color: var(--muted); font-size: 12.5px;
+}
+.win-overlay.hidden { display: none; }
+/* 「退到桌面了」那个出口的第二行说明（见 app.js showWinBackOut）。 */
+.win-note-sub { font-size: 11.5px; color: var(--dim); opacity: .9; }
+
+/* 锁屏幕（用户 m27779：锁屏后必须黑屏、不能操作）
+   为什么不用 .win-overlay：那个是白底加载态，锁屏要的是纯黑 + 一把锁的提示。
+   为什么是 opaque 黑而不是半透明：半透明还能看见画面轮廓，等于没挡住。 */
+.win-lock {
+  position: absolute; inset: 0;
+  display: none;
+  flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; background: #0B0D10; color: #6B7280;
+  font-size: 12.5px; letter-spacing: .02em;
+  z-index: 5;                /* 盖在画布和黑幕之上，但在标题栏之下 */
+  cursor: not-allowed;
+  user-select: none;
+}
+.win.locked .win-lock { display: flex; }
+.win-lock svg { width: 26px; height: 26px; opacity: .72; }
+.win-lock .lk-sub { font-size: 11.5px; opacity: .72; }
+
+.spinner {
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid var(--line); border-top-color: var(--accent);
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 右下角拖拽换大小的抓手。原来是 16×16 全透明，用户根本不知道能拖
+   （m14768 第 3 条「屏幕大小不能自己调整吗」），这里画出三道斜纹。 */
+.win-resize {
+  position: absolute; right: 0; bottom: 0;
+  width: 18px; height: 18px; cursor: nwse-resize;
+  opacity: .5; transition: opacity .14s;
+}
+.win-resize::before {
+  content: '';
+  position: absolute; right: 2px; bottom: 2px;
+  width: 11px; height: 11px;
+  background:
+    linear-gradient(135deg, transparent 0 44%, var(--dim) 44% 52%, transparent 52% 66%,
+                    var(--dim) 66% 74%, transparent 74% 88%, var(--dim) 88% 96%, transparent 96%);
+}
+.win:hover .win-resize, .win.focused .win-resize { opacity: 1; }
+.win-nav {
+  height: 34px; flex: 0 0 34px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  border-top: 1px solid var(--line-2); background: var(--surface-2);
+}
+.win-nav.hidden { display: none; }
+
+/* ===== 遮罩 / 抽屉 / 设置 ===== */
+.overlay-mask {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(24, 24, 27, .28);
+  opacity: 0; pointer-events: none; transition: opacity .18s;
+}
+.overlay-mask.show { opacity: 1; pointer-events: auto; }
+
+/* 文件抽屉：上下双栏（手机 / 电脑）。
+   用户 m26394 定的形态 —— 上面是手机目录，下面是本地工作目录，
+   点文件弹菜单，两个列表之间用按钮互传。
+   2026-11-30：原来是右侧 480px 窄栏，装不下两栏，加宽到 760。 */
+/* 文件面板（用户 m33894 第 2 条）：不再从右边压住投屏窗口，
+   改成和「日历与待办」同一套逻辑 —— 占右侧那一列，舞台宽度不变、窗口不被遮。
+   宽度等于右列（#desktop 的 --side-w，展开态 352）；DOM 在 #desktop 外面，
+   所以固定写 352，收起/断开时由 JS 负责先展开或直接关掉。 */
+#file-drawer {
+  position: fixed;
+  /* 和投屏窗口同一套卡片语言：上下留同样的间隙（上 16 / 下 12）、同样的圆角、
+     边框、阴影；宽度与右列那格一致（--side-w 由 app.js 写成整页/3）。
+     DOM 在 #desktop 外面，所以变量读的是 :root 上那一份。 */
+  top: calc(var(--topbar-h) + 16px); right: 12px; bottom: 12px;
+  z-index: 70;
+  width: calc(var(--side-w, 435px) - 12px);
+  background: var(--surface);
+  border: 1px solid var(--win-edge);
+  border-radius: var(--r);
+  box-shadow: var(--win-sh);
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+#file-drawer.show { display: flex; }
+/* 抽屉和待办共用同一列，打开时把待办那张卡让出来 */
+#desktop.file-mode #home-panel,
+#desktop.file-mode #home-bar { display: none !important; }
+.panel-head {
+  height: 48px; flex: 0 0 48px;
+  display: flex; align-items: center; gap: 10px;
+  padding: 0 14px; border-bottom: 1px solid var(--line);
+}
+.panel-head h2 { font-size: 13px; font-weight: 600; }
+.panel-head .sub { font-size: 11.5px; color: var(--dim); font-family: var(--mono); }
+.grow { flex: 1 1 auto; }
+
+/* 一栏 = 头 + 路径 + 列表 + 脚；两栏平分高度 */
+.fd-pane {
+  flex: 1 1 0; min-height: 0;
+  display: flex; flex-direction: column;
+}
+.fd-split { height: 1px; flex: 0 0 1px; background: var(--line); }
+/* 文件面板的标题栏也做成 38px、surface-2 底色，和投屏窗口的标题栏等高 */
+#file-drawer > .panel-head {
+  height: 38px; flex: 0 0 38px;
+  gap: 8px; padding: 0 8px 0 12px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line-2);
+}
+#file-drawer > .panel-head h2 { font-size: 12.5px; font-weight: 500; }
+#file-drawer > .panel-head .icon-btn { width: 27px; height: 27px; }
+
+.fd-pane-head {
+  height: 34px; flex: 0 0 34px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 10px 0 14px;
+  background: var(--surface-2);
+}
+.fd-badge {
+  font-size: 10.5px; font-weight: 600; letter-spacing: .04em;
+  padding: 2px 7px; border-radius: 5px;
+  color: var(--accent); background: var(--accent-dim);
+  border: 1px solid var(--accent-line);
+}
+.fd-badge-local { color: #0b7a55; background: rgba(11, 122, 85, .10); border-color: rgba(11, 122, 85, .28); }
+.fd-root {
+  font-size: 11.5px; color: var(--dim); font-family: var(--mono);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46%;
+}
+.fd-path {
+  height: 30px; flex: 0 0 30px;
+  display: flex; align-items: center; gap: 4px;
+  padding: 0 14px; border-bottom: 1px solid var(--line-2);
+  font-size: 12px; color: var(--muted); overflow-x: auto; white-space: nowrap;
+}
+.fd-path::-webkit-scrollbar { height: 0; }
+.crumb { color: var(--muted); cursor: pointer; padding: 2px 4px; border-radius: 5px; }
+.crumb:hover { background: var(--line-2); color: var(--text); }
+.fd-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 8px; }
+.fd-row {
+  display: flex; align-items: center; gap: 10px;
+  height: 36px; padding: 0 8px; border-radius: var(--r-sm);
+  font-size: 12.5px;
+}
+.fd-row:hover { background: var(--line-2); }
+.fd-row.sel { background: var(--accent-dim); }
+.fd-ico { width: 16px; height: 16px; flex: 0 0 auto; color: var(--dim); display: grid; place-items: center; }
+.fd-ico svg { width: 15px; height: 15px; }
+.fd-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+/* 上半栏每行前面有个勾选框，下半栏没有 —— 空出同样的宽度，两栏的文件名才在同一条竖线上。
+   宽度 15px 是量出来的：勾选框 13px + 2px 右边距，差 1px 两栏名字就错开。
+   不这么做的话下半栏整体左移，两栏看起来像两套不同的列表。 */
+.fd-row.no-check::before { content: ''; flex: 0 0 auto; width: 15px; height: 14px; }
+.fd-size { font-size: 11px; color: var(--dim); font-family: var(--mono); flex: 0 0 auto; }
+.fd-acts { display: flex; gap: 2px; opacity: 0; flex: 0 0 auto; }
+.fd-row:hover .fd-acts { opacity: 1; }
+.fd-empty { padding: 28px 16px; text-align: center; color: var(--dim); font-size: 12.5px; line-height: 1.8; }
+.fd-foot {
+  min-height: 46px; flex: 0 0 auto;
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px; border-top: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.fd-hint { font-size: 11.5px; color: var(--dim); }
+
+/* 单击文件弹出的操作菜单（跟资源管理器一样） */
+#ctx-menu {
+  position: fixed; z-index: 90;
+  min-width: 168px; padding: 5px;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r-sm); box-shadow: 0 8px 26px rgba(24, 24, 27, .16);
+  display: flex; flex-direction: column;
+}
+#ctx-menu.hidden { display: none; }
+.ctx-item {
+  display: flex; align-items: center; gap: 8px;
+  height: 30px; padding: 0 9px; border-radius: 5px;
+  font-size: 12.5px; color: var(--text); text-align: left;
+  cursor: pointer; background: none; border: 0; width: 100%;
+}
+.ctx-item:hover { background: var(--line-2); }
+.ctx-item.danger { color: var(--danger); }
+.ctx-sep { height: 1px; margin: 4px 6px; background: var(--line-2); }
+
+#settings {
+  position: fixed; inset: 0; z-index: 80;
+  background: var(--bg);
+  display: none;
+  grid-template-columns: 260px minmax(0, 1fr);
+}
+#settings.show { display: grid; }
+.settings-left {
+  background: var(--surface); border-right: 1px solid var(--line);
+  padding: 16px 14px; display: flex; flex-direction: column;
+}
+#set-back {
+  display: flex; align-items: center; gap: 8px;
+  height: 34px; padding: 0 10px; border-radius: var(--r-sm);
+  font-size: 13px; font-weight: 500; color: var(--text);
+  align-self: flex-start; transition: background .14s;
+}
+#set-back:hover { background: var(--line-2); }
+#set-back svg { width: 15px; height: 15px; }
+.settings-brand { margin-top: 22px; padding: 0 10px; }
+.settings-brand .logo { width: 40px; height: 40px; color: var(--text); }
+.settings-brand .logo svg { width: 100%; height: 100%; }
+.settings-brand h3 { font-size: 13px; font-weight: 600; margin-top: 12px; }
+.settings-brand .ver { font-size: 11.5px; color: var(--dim); font-family: var(--mono); margin-top: 2px; }
+.settings-brand .btns { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; align-items: flex-start; }
+.settings-brand .btns .btn { box-shadow: none; height: 28px; padding: 0 8px; font-size: 12px; }
+.settings-foot { margin-top: auto; padding: 0 10px; }
+.settings-foot .foot-note { font-size: 11px; color: var(--dim); line-height: 1.7; margin-top: 10px; }
+
+.settings-right { overflow-y: auto; padding: 28px 32px 60px; }
+.grp { max-width: 720px; margin-bottom: 30px; }
+.grp > h4 {
+  font-size: 11.5px; font-weight: 600; color: var(--dim);
+  letter-spacing: .06em; text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.set-row {
+  display: flex; align-items: center; gap: 16px;
+  padding: 12px 0; border-top: 1px solid var(--line-2);
+}
+.set-row:last-child { border-bottom: 1px solid var(--line-2); }
+.set-txt { flex: 1 1 auto; min-width: 0; }
+.set-label { font-size: 12.5px; color: var(--text); }
+.set-desc { font-size: 11.5px; color: var(--dim); line-height: 1.7; margin-top: 2px; }
+/* 快捷键里的按键帽。用等宽字体 + 细边框，跟正文区分开，扫一眼就知道是键名。
+   line-height 不能跟着 .set-desc 的 1.7 走，否则帽子比字高出一截、行距散开。 */
+.kbd {
+  display: inline-block; padding: 1px 5px; margin: 0 1px;
+  font-family: var(--mono); font-size: 10.5px; line-height: 1.35;
+  color: var(--muted); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 4px;
+  box-shadow: 0 1px 0 var(--line);
+}
+.set-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.set-row select,
+.set-row input[type="text"] {
+  height: 32px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); font-size: 12.5px; color: var(--text);
+  min-width: 130px; cursor: pointer;
+}
+.set-row select:focus,
+.set-row input[type="text"]:focus { outline: none; border-color: var(--accent); }
+.set-row input[type="text"] { min-width: 210px; }
+.vd-inputs { display: flex; align-items: center; gap: 6px; }
+.vd-inputs input[type="number"] {
+  width: 68px; height: 32px; padding: 0 8px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); font-size: 12.5px;
+  font-family: var(--mono);
+}
+.vd-inputs input[type="number"]:focus { outline: none; border-color: var(--accent); }
+.vd-inputs input::-webkit-inner-spin-button { opacity: .3; }
+.vd-x { color: var(--dim); font-size: 12px; }
+
+/* 开关：近黑底，不用蓝（蓝是状态色） */
+.switch {
+  width: 38px; height: 22px; border-radius: var(--r-pill);
+  background: #D8D8DC; position: relative; flex: 0 0 auto;
+  cursor: pointer; transition: background .16s;
+}
+.switch::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 2px rgba(24, 24, 27, .2);
+  transition: transform .16s;
+}
+.switch.on { background: var(--primary); }
+.switch.on::after { transform: translateX(16px); }
+
+/* ===== 连接对话框 ===== */
+#connect-dialog {
+  position: fixed; z-index: 90;
+  top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 460px; max-width: 94vw;
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); box-shadow: var(--sh-lg);
+  padding: 22px 24px;
+  display: none;
+}
+#connect-dialog.show { display: block; }
+#connect-dialog h3 { font-size: 15px; font-weight: 600; }
+#connect-dialog .hint { font-size: 11.5px; color: var(--dim); line-height: 1.7; margin-top: 4px; }
+.dlg-actions { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+
+.cd-block {
+  padding: 12px 13px; margin-bottom: 10px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.cd-block-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.cd-block-head .btn { margin-left: auto; }
+.cd-step {
+  width: 19px; height: 19px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--accent-dim); border: 1px solid rgba(37, 99, 235, .28);
+  color: var(--accent); font-size: 11px; font-weight: 700;
+  flex: 0 0 auto;
+}
+.cd-desc { color: var(--muted); font-size: 11.5px; line-height: 1.75; }
+.cd-row3 { display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 6px; margin-top: 8px; }
+.cd-row3 input {
+  height: 34px; min-width: 0; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); font-size: 12.5px;
+}
+.cd-row3 input:focus { outline: none; border-color: var(--accent); }
+.cd-inline { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; }
+.cd-inline > .btn { flex: 0 0 auto; white-space: nowrap; }
+.cd-note { font-size: 11px; line-height: 1.7; flex: 1 1 auto; min-width: 0; color: var(--dim); }
+#cd-pair-note.err { color: var(--danger); }
+#cd-pair-note.ok { color: var(--ok); }
+#cd-addr {
+  width: 100%; height: 34px; padding: 0 10px; margin-top: 8px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); font-size: 12.5px; font-family: var(--mono);
+}
+#cd-addr:focus { outline: none; border-color: var(--accent); }
+
+/* 分品牌开调试步骤（折叠） */
+.cd-guide {
+  margin: 10px 0 2px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface);
+}
+.cd-guide > summary {
+  padding: 8px 10px; cursor: pointer;
+  font-size: 11.5px; color: var(--muted);
+  list-style: none;
+}
+.cd-guide > summary::-webkit-details-marker { display: none; }
+.cd-guide > summary:hover { color: var(--text); }
+.cd-guide[open] > summary { border-bottom: 1px solid var(--line-2); }
+.cd-guide-body { padding: 10px; }
+.cd-guide-body select {
+  width: 100%; height: 32px; padding: 0 10px; margin-bottom: 10px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); font-size: 12px;
+}
+.cd-guide-steps { padding-left: 18px; color: var(--muted); font-size: 11.5px; line-height: 1.9; }
+.cd-guide-steps li { margin-bottom: 1px; }
+.cd-guide-body .cd-note { color: var(--accent); }
+
+.dev-list { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; }
+.dev-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: var(--r-sm);
+  cursor: pointer; transition: background .14s;
+  border: 1px solid transparent;
+}
+.dev-item:hover { background: var(--line-2); }
+.dev-item.on { background: var(--accent-dim); border-color: rgba(37, 99, 235, .22); }
+.dv-name { font-size: 12.5px; }
+.dv-meta { font-size: 11px; color: var(--dim); font-family: var(--mono); }
+
+/* ===== 应用库（全部应用） ===== */
+#app-library {
+  grid-area: stage; z-index: 3;
+  display: none; flex-direction: column;
+  background: var(--bg);
+  position: relative;
+}
+#app-library.show { display: flex; }
+.al-head {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 36px 12px;
+}
+.al-head h2 { font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+#al-count { font-size: 11.5px; color: var(--dim); font-weight: 400; font-family: var(--mono); }
+.al-search {
+  margin-left: auto;
+  height: 34px; width: 260px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  display: flex; align-items: center; gap: 8px; padding: 0 11px;
+  color: var(--dim); background: var(--surface);
+  transition: border-color .14s;
+}
+.al-search:focus-within { border-color: var(--accent); }
+.al-search svg { width: 13px; height: 13px; flex: 0 0 auto; }
+.al-search input {
+  flex: 1 1 auto; min-width: 0; border: 0; outline: none;
+  background: transparent; font-size: 12.5px; color: var(--text);
+}
+.al-search input::placeholder { color: var(--dim); }
+#al-grid {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 2px; align-content: start;
+  padding: 4px 28px 18px;
+}
+#al-grid .app-item { height: 46px; }
+#al-grid .app-item .ai-icon { width: 30px; height: 30px; }
+.pin-btn {
+  width: 26px; height: 26px; border-radius: 6px;
+  display: grid; place-items: center; flex: 0 0 auto;
+  color: var(--dim); opacity: 0; transition: opacity .14s, color .14s, background .14s;
+}
+.pin-btn svg { width: 14px; height: 14px; }
+.pin-btn:hover { background: var(--line-2); }
+.pin-btn.on { color: var(--accent); opacity: 1; }
+#al-grid .app-item:hover .pin-btn { opacity: 1; }
+.al-foot { padding: 10px 36px 14px; color: var(--dim); font-size: 11.5px; }
+
+/* ===== Toast ===== */
+#toast-host {
+  position: fixed; left: 50%; bottom: 24px; z-index: 120;
+  transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 6px; align-items: center;
+  pointer-events: none;
+}
+.toast {
+  padding: 8px 14px; border-radius: var(--r-sm);
+  background: var(--text); color: #fff;
+  font-size: 12.5px; box-shadow: var(--sh-lg);
+  animation: toast-in .16s ease-out;
+  max-width: 70vw;
+}
+.toast.err { background: var(--danger); }
+.toast.ok { background: var(--ok); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+
+/* ===== askText 自建输入框（Electron 没有 window.prompt） ===== */
+.ask-mask {
+  position: fixed; inset: 0; z-index: 95;
+  background: rgba(24, 24, 27, .3);
+  display: grid; place-items: center;
+}
+.ask-box {
+  width: 360px; max-width: 92vw;
+  background: var(--surface); border: 1px solid var(--line);
+  border-radius: var(--r); box-shadow: var(--sh-lg);
+  padding: 18px 20px;
+}
+.ask-title { font-size: 14px; font-weight: 600; }
+.ask-label { font-size: 11.5px; color: var(--dim); margin-top: 12px; display: block; }
+.ask-input {
+  width: 100%; height: 36px; margin-top: 6px; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--surface); font-size: 13px; color: var(--text);
+}
+.ask-input:focus { outline: none; border-color: var(--accent); }
+.ask-err { font-size: 11.5px; color: var(--danger); margin-top: 6px; min-height: 16px; }
+.ask-acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* ===== 隐藏/最小化之后的右缘恢复入口 =====
+ *
+ * 显示由 JS 的 `.hidden` 类控制（.hidden 定义在上面，带 !important）。
+ * 原来这里写的是 `display:none` + `#hidden-dock.on { display:flex }`，而 JS 加的是
+ * `.hidden`、删的也是 `.hidden` —— 两套类名对不上，这个入口从来没亮过。
+ * 2026-11-27 实测：一键隐藏所有窗口后 dockCls=""、display:none、rect 0×0，
+ * 用户点不到，窗口全藏起来就再也回不来。现在基态就是 flex，靠 .hidden 收。
+ */
+#hidden-dock {
+  position: fixed; right: 0; top: 50%; transform: translateY(-50%);
+  z-index: 55;
+  display: flex; align-items: center; gap: 6px;
+  padding: 10px 8px;
+  background: var(--surface); border: 1px solid var(--line);
+  border-right: 0; border-radius: var(--r) 0 0 var(--r);
+  box-shadow: -2px 0 10px rgba(24, 24, 27, .06);
+  cursor: pointer; color: var(--muted); font-size: 11.5px;
+}
+#hidden-dock:hover { color: var(--text); background: var(--line-2); }
+#hidden-dock svg { width: 15px; height: 15px; }
+#hidden-count { font-family: var(--mono); }
+
+/* ===== 深色主题（设置里可切，用户既然选了极简白就很少用，但不能没有） ===== */
+body[data-theme="dark"] {
+  --bg: #121214;
+  --surface: #1A1A1D;
+  --surface-2: #202024;
+  --line: #2C2C31;
+  --line-2: #26262A;
+  --text: #F4F4F5;
+  --muted: #A1A1AA;
+  --dim: #71717A;
+  --primary: #FAFAFA;
+  --primary-ink: #18181B;
+  --accent: #60A5FA;
+  --accent-dim: #1E2532;
+  --accent-line: #2E3A52;
+  --danger: #F87171;
+  --danger-dim: #2A1A1A;
+  --sh: 0 1px 2px rgba(0, 0, 0, .4);
+  --sh-lg: 0 8px 28px rgba(0, 0, 0, .5);
+  /* 深色下窗口边界要比 #2C2C31 亮一档，否则两个窗口挨着看不出分界 */
+  --win-edge: #3D3D47;
+  --win-sh: 0 16px 38px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .03);
+}
+body[data-theme="dark"] #wallpaper { background: var(--bg); }
+body[data-theme="dark"] .win-canvas-wrap { background: #08090B; }
+body[data-theme="dark"] .win-overlay { background: rgba(26, 26, 29, .88); }
+body[data-theme="dark"] .switch { background: #35353B; }
+body[data-theme="dark"] .app-item:active { background: #2A2A2F; }
+body[data-theme="dark"] .app-item.running { background: #1E2532; }
+body[data-theme="dark"] .app-item.running:hover { background: #232B3B; }
+body[data-theme="dark"] .toast { background: #FAFAFA; color: #18181B; }
+body[data-theme="dark"] .win.actual .win-canvas-wrap { background: #08090B; }
+body[data-theme="dark"] .ai-icon.light-glyph { background: #3A3A42; }
+body[data-theme="dark"] .overlay-mask { background: rgba(0, 0, 0, .5); }
+body[data-theme="dark"] .ask-mask { background: rgba(0, 0, 0, .55); }
+
+/* 统一的滚动条（用户 m34202：「文件的右边的滑动条 颜色不匹配」）。
+   以前只有 #app-grid / #td-list 各写一条，文件面板和待办竖列直接落回
+   浏览器默认的亮色条，深色主题下就是一条白杠。
+   这里给全局一套：轨道透明、滑块用 padding-box 收细，深浅各一套颜色。 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: #D2D2D8;
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: #B9B9C1; background-clip: padding-box; }
+body[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #3A3A44; background-clip: padding-box; }
+body[data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background: #4B4B57; background-clip: padding-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

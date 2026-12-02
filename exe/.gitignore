@@ -1,0 +1,10 @@
+node_modules/
+dist/
+# 运行时配置不进仓库
+config.json
+# 第三方二进制（adb / scrcpy-server）由 scripts/准备依赖.ps1 从 .tools 与 Android SDK 拷入。
+# 只忽略顶层 exe/vendor；src/renderer/vendor 里是 FullCalendar 这类纯 JS/CSS（约 1MB），
+# 必须入库，否则别人 clone 下来日历是空的。
+/vendor/
+# 单测产生的临时目录（缓存 json、抓的图标、mini.apk）
+.test-out/
